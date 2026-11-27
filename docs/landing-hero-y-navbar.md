@@ -7,7 +7,7 @@ Resumen de los cambios hechos a la portada (`/`): imagen del hero, título y pá
 | Archivo | Qué es |
 |---|---|
 | `src/app/page.tsx` | Portada: imagen del hero, `WaveTitle`, `WaveParagraph`, distribución del hero |
-| `src/components/landing/HeroAskRooseveltBar.tsx` | Barra del chat del hero |
+| `src/components/landing/HeroAskElizmeyBar.tsx` | Barra del chat del hero |
 | `src/components/landing/LandingNavbar.tsx` | Barra superior (escritorio y menú móvil) |
 | `src/components/landing/navMenus.tsx` | Datos de los megamenús (nuevo) |
 | `src/components/landing/navMenuText.ts` | Textos en `en`/`es` copiados del sitio de la empresa (nuevo) |
@@ -17,18 +17,18 @@ Resumen de los cambios hechos a la portada (`/`): imagen del hero, título y pá
 ## 1. Hero (`page.tsx`)
 
 ### Imagen
-- Se reemplazó `/assets/Roosevelt Ai.gif` por `square.gif` (Firebase Storage, `roosevelt-491004`). Solo en el hero; el fondo de las secciones Showcase y Pillars conserva el GIF anterior.
+- Se reemplazó `/assets/elizmey-hero.gif` por `square.gif` (Firebase Storage del proyecto anterior, `roosevelt-491004`). Solo en el hero; el fondo de las secciones Showcase y Pillars conserva el GIF anterior.
 - **Escritorio (≥ 1280 px):** centrada (`left-1/2`), ancho `110vw` con tope de 1080 px, a `47%` de la altura.
 - **Smartphones e iPads (< 1280 px):** centrada en vertical y horizontal (`top-1/2`), ancho `min(max(120vw, 80svh), 125svh)`. Ocupa el tamaño de la pantalla; en teléfono y iPad vertical los bordes del GIF se recortan por los lados.
 
 ### Título (`WaveTitle`)
-- "Welcome to the new era of autonomy with Roosevelt" aparece **letra por letra en ola**, de la primera letra a la última (0.045 s por letra).
-- "Roosevelt" conserva el degradado azul: se pinta cada letra con el color que le toca del degradado (el degradado de texto no funciona con letras animadas por separado).
+- "Welcome to the new era of autonomy with elizmey" aparece **letra por letra en ola**, de la primera letra a la última (0.045 s por letra).
+- "elizmey" conserva el degradado azul: se pinta cada letra con el color que le toca del degradado (el degradado de texto no funciona con letras animadas por separado).
 - Tras colapsarse el párrafo, el título **se repite sin parar**: más lento (0.11 s por letra, 1.1 s de movimiento), con 3 s de pausa entre pasadas.
 - Tamaños: `28 px` móvil, `36 px` ≥ 640 px, `48 px` ≥ 768 px, `60 px` ≥ 1280 px.
 
 ### Párrafo (`WaveParagraph`)
-- Texto único en un solo párrafo (Roosevelt, Royalty, Sterling, LUXOR).
+- Texto único en un solo párrafo (elizmey, Royalty, Sterling, LUXOR).
 - La ola **continúa desde el título**, a 0.007 s por letra.
 - Cuando termina, se queda **4 s** y se **colapsa**. Entonces aparece una **flecha** (sin reservar espacio que mueva el texto) para volver a desplegarlo; despliega sin repetir la animación.
 - Alineación: izquierda en móvil, justificado desde 768 px.
@@ -42,7 +42,7 @@ Resumen de los cambios hechos a la portada (`/`): imagen del hero, título y pá
 - `100vh` → `100svh` (no se corta con la barra de direcciones).
 - Márgenes laterales de 20 px en teléfono, relleno inferior con `safe-area-inset-bottom` y menos espacio entre bloques.
 
-## 2. Barra del chat (`HeroAskRooseveltBar.tsx`)
+## 2. Barra del chat (`HeroAskElizmeyBar.tsx`)
 
 - Más ancha y alta: `max-w-3xl`; `56 px` de alto en móvil y `68 px` desde tablet. Texto `text-base` (16 px, evita el zoom de iOS al enfocar), en `semibold`.
 - Se sube 19 px (`-top-[19px]` en `page.tsx`, solo la barra).
@@ -70,19 +70,19 @@ Se copiaron del sitio de la empresa (`land-luxor-intelligence`) sin reemplazar l
 Decisiones:
 - **Business** se fusionó dentro de **Proyecto**; **Tokenomics** dentro de **Utilidad**; **About** dentro de **Proyecto**.
 - **Producto, Infraestructura y Desarrollo** son megamenús propios (mismo estilo). Sus textos en `navMenus.tsx` (`OWN_MENU_TEXT` y `getMegaMenus`) **los escribí yo**, en inglés y español; revisar redacción.
-- Las rutas internas del otro sitio (`/team`, `/roadmap`, `/coming-soon`, etc.) apuntan a `https://www.luxorintelligence.com`. El enlace de "Roosevelt Super Intelligence" en Ecosistema usa `www.itsroosevelt.com`.
+- Las rutas internas del otro sitio (`/team`, `/roadmap`, `/coming-soon`, etc.) apuntan a `https://www.luxorintelligence.com`. El enlace de "elizmey Super Intelligence" en Ecosistema usa `elizmey.com`.
 - Las tarjetas internas (`local: true`) abren en la misma pestaña; las externas, en pestaña nueva.
 - Panel grande: tarjetas más juntas en vertical (`gap-y-0` en 3 columnas, `gap-y-1` en 2), mismo tamaño.
 - Textos de los menús en blanco, `14 px`.
 
 ### Logo y botones
-- Logo `64 px` móvil / `76 px` ≥ 768 px; "Roosevelt" a `30 px`, con 4 px de separación del logo.
+- Logo `64 px` móvil / `76 px` ≥ 768 px; "elizmey" a `30 px`, con 4 px de separación del logo.
 - Sign In y Sign Up (escritorio): más anchas y altas (`px-11 py-2`) y en `semibold`.
 
 ### Iconos de redes (`SocialIcons.tsx`)
 - Los 8 de la barra del sitio de la empresa: X, Telegram, **Instagram** (reemplazó a WhatsApp), Discord, GitHub, Constitution, Phantom y Solscan.
 - Se ven en la barra solo desde 1536 px (no caben junto a los menús y los botones en anchos menores).
-- Enlaces: Instagram → `https://www.instagram.com/roosevelt_labs`. **Los demás siguen siendo los de Luxor y están pendientes de cambiarse por los de Roosevelt.**
+- Enlaces: Instagram → `https://www.instagram.com/elizmey`. **Los demás siguen siendo los de Luxor y están pendientes de cambiarse por los de elizmey.**
 
 ### Menú móvil
 - Orden: fila del logo y idioma → **Sign In** y **Sign Up** (cápsulas, 56 px de alto, 16 px de separación; Sign Up en azul `#2563EB`) → menús (24 px, acordeones, filas de 48 px) → "Follow us" con los iconos en **2 filas de 4**, sin contenedor circular y repartidos a lo ancho.
@@ -95,7 +95,7 @@ Decisiones:
 ## Pendientes
 
 - **Anclas inexistentes:** la portada no tiene secciones con `id="about"`, `features`, `brain`, `responsibility`, `impact` ni `docs`. Esos enlaces no desplazan a ningún lado hasta crear los ids.
-- **Enlaces de redes:** pasar de Luxor a Roosevelt (X, Telegram, Discord, GitHub, Constitution, Phantom, Solscan).
+- **Enlaces de redes:** pasar de Luxor a elizmey (X, Telegram, Discord, GitHub, Constitution, Phantom, Solscan).
 - **Modelos y grabación:** el modelo elegido y el botón azul no hacen nada todavía.
 - **Textos de los menús propios:** revisar la redacción que escribí.
 - **Tarjetas con datos heredados:** "Negocios" tiene la descripción "Utilidad en el mundo real" y "Nuestros Socios"/"Mapa de Adopción" tienen descripciones en inglés ("Partner with Luxor.", "Merchant directory.").

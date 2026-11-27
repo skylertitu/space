@@ -6,7 +6,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import { EntityRouteResolver } from '@/components/EntityRouteResolver';
 import { SuiteGate } from '@/components/SuiteGate';
 import { useLanguage } from '@/contexts/LanguageContext';
-import { AskRooseveltBar } from '@/components/floating-bars/AskRooseveltBar';
+import { AskElizmeyBar } from '@/components/floating-bars/AskElizmeyBar';
 import { EntityLeftFloatingBar } from '@/components/floating-bars/EntityLeftFloatingBar';
 import { EntityRightFloatingBar } from '@/components/floating-bars/EntityRightFloatingBar';
 
@@ -37,7 +37,7 @@ export default function SuiteLayout({
                         </>
                     )}
                     <SuiteGate entitySegment={segment}>{children}</SuiteGate>
-                    <AskRooseveltBar />
+                    <AskElizmeyBar />
                 </EntityRouteResolver>
             </ProtectedRoute>
         </div>

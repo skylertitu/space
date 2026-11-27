@@ -1,27 +1,27 @@
-# Legal review package — Roosevelt / Luxor Intelligence LLC
+# Legal review package — elizmey / Luxor Intelligence LLC
 
 Prepared 2026-10-04 for review by counsel. The public documents were **drafted by an AI assistant from the actual code and configuration** and have **not** been reviewed by a lawyer. This file lists what the code really does, what the drafter assumed, and what needs a decision. Nothing here is legal advice.
 
 ## 1. Documents under review (live)
 
-| Document | Roosevelt (itsroosevelt.com) | Company site (luxorintelligence.com) |
+| Document | elizmey (elizmey.com) | Company site (luxorintelligence.com) |
 |---|---|---|
-| Privacy Policy | `https://www.itsroosevelt.com/privacy` | `https://www.luxorintelligence.com/en/privacy` |
-| Terms of Service | `https://www.itsroosevelt.com/terms` | `https://www.luxorintelligence.com/en/terms` |
-| Data Deletion Instructions | `https://www.itsroosevelt.com/data-deletion` | `https://www.luxorintelligence.com/en/data-deletion` |
+| Privacy Policy | `https://elizmey.com/privacy` | `https://www.luxorintelligence.com/en/privacy` |
+| Terms of Service | `https://elizmey.com/terms` | `https://www.luxorintelligence.com/en/terms` |
+| Data Deletion Instructions | `https://elizmey.com/data-deletion` | `https://www.luxorintelligence.com/en/data-deletion` |
 
-Source: generated from one template for both sites (Roosevelt: `src/app/{privacy,terms,data-deletion}/page.tsx`; company: `land-luxor-intelligence/app/[locale]/...`). Mailboxes published: `legal@`, `support@`, `business@`, `careers@` on each domain (`business@` on the company site only appears in the footer).
+Source: generated from one template for both sites (elizmey: `src/app/{privacy,terms,data-deletion}/page.tsx`; company: `land-luxor-intelligence/app/[locale]/...`). Mailboxes published: `legal@`, `support@`, `business@`, `careers@` on each domain (`business@` on the company site only appears in the footer).
 
 Meta (Facebook/Instagram/WhatsApp) app review requires: privacy policy URL, terms URL, user data deletion instructions URL, business verification (portfolio: Luxor Intelligence LLC, verified).
 
 ## 2. Entity facts used
 
 - Operator: **Luxor Intelligence LLC**, 470 W 200 N, Salt Lake City, UT 84103 (address taken from the company website footer). Footer also shows phone +1 (385) 865-3535.
-- Products listed on the company site: Roosevelt (itsroosevelt.com), Royalty (itsroyalty.us), Sterling (itssterling.com); tokens $LXR, $XLS, $USDX (separate sites: luxorstandard.com, excelsiorstandard.com, occidentstandard.com).
+- Products listed on the company site: elizmey (elizmey.com), Royalty (itsroyalty.us), Sterling (itssterling.com); tokens $LXR, $XLS, $USDX (separate sites: luxorstandard.com, excelsiorstandard.com, occidentstandard.com).
 - The company website's careers text (`land-luxor-intelligence/lib/jobs-data.ts`) states Luxor is "incorporated in Salt Lake City, Utah". The Terms were still left generic on governing law pending counsel's decision; Utah is the likely candidate.
 - **Unknown to the drafter:** state/country of organization, registered agent, whether Stripe/other accounts are held by a different legal entity (the Stripe account observed is named "Udreamms LLC"), EU/UK establishment.
 
-## 3. What Roosevelt does (from the code)
+## 3. What elizmey does (from the code)
 
 - Multi-tenant SaaS: each user creates personal or business profiles ("entities"); all customer data lives under `users/{uid}/entities/{entityId}/...` in Google Firestore.
 - Channels the user can connect: WhatsApp Cloud API, Facebook Messenger, Instagram (DMs and comments), Telegram bots, X (currently a mock-up), Gmail. Inbound messages arrive through provider webhooks and are stored as conversations/contacts/cards; the platform can auto-reply via configurable bots and AI.
@@ -68,7 +68,7 @@ Known gaps (do not appear in public text, but counsel should know):
 - Integration tokens are stored in Firestore under the tenant's own documents (readable by that tenant's authenticated browser session).
 - **No self-service account deletion** exists; deletion is by email request (the Terms/Deletion page were written accordingly).
 - Anti-abuse limits missing on `solana/airdrop` and `referrals/claim`.
-- No cookie-consent banner; the company site loads Google Analytics (gtag) for all visitors. Roosevelt's app loads no analytics (verified by code search) but loads the Meta JS SDK.
+- No cookie-consent banner; the company site loads Google Analytics (gtag) for all visitors. elizmey's app loads no analytics (verified by code search) but loads the Meta JS SDK.
 - No record of consent to Terms is stored; the login page now shows "By continuing, you agree to…" with links (browse-wrap style).
 
 ## 8. Assumptions made by the drafter (please confirm or change)
@@ -84,20 +84,20 @@ Known gaps (do not appear in public text, but counsel should know):
 9. **DMCA:** text invites notices to `legal@`; a designated agent must be registered with the US Copyright Office for safe harbor.
 10. **EU/UK representative and DPO:** not appointed; policy says details will be published if appointed. Evaluate Art. 27 GDPR/UK GDPR need.
 11. **Processor terms:** policy says a DPA is available on request; none exists yet. Needs a DPA template (with SCCs/UK Addendum).
-12. **Cookies:** Roosevelt text says no third-party analytics/advertising; company text discloses Google Analytics and opt-out. EEA/UK/CA consent mechanism needed for GA.
+12. **Cookies:** elizmey text says no third-party analytics/advertising; company text discloses Google Analytics and opt-out. EEA/UK/CA consent mechanism needed for GA.
 13. **Messaging compliance:** Terms push TCPA, CAN-SPAM, GDPR/ePrivacy, Meta/WhatsApp policies onto the customer. Consider an explicit acceptable-use/anti-spam policy and audit rights.
 14. **Digital assets:** Terms include general "not investment advice / irreversible" language. Token-related offerings (LXR/XLS/USDX, "RWA", stablecoin, presale pages on the company site) raise securities, money-transmitter/AML/KYC and consumer-protection questions that are **outside** these drafts.
-15. **Scope of the company-site policy:** states it covers luxorintelligence.com and Roosevelt; Royalty and Sterling data practices were not described because they are unknown to the drafter.
+15. **Scope of the company-site policy:** states it covers luxorintelligence.com and elizmey; Royalty and Sterling data practices were not described because they are unknown to the drafter.
 16. **Taxes:** prices exclude taxes; sales-tax/VAT registration and collection (US states, EU OSS) not addressed.
-17a. **Branding vs. disclosure:** the product is now marketed as "Roosevelt Super Intelligence (SI)" and the public texts avoid the term "AI" for branding. The documents still state that SI output is generated automatically by a non-human system and that features are powered by third-party machine-learning models. Counsel should confirm this satisfies chatbot/automated-communication disclosure laws (e.g., California B.O.T. Act, Utah AI disclosure rules, EU AI Act transparency duties) and that marketing claims about "super intelligence" are not misleading (FTC).
+17a. **Branding vs. disclosure:** the product is now marketed as "elizmey Super Intelligence (SI)" and the public texts avoid the term "AI" for branding. The documents still state that SI output is generated automatically by a non-human system and that features are powered by third-party machine-learning models. Counsel should confirm this satisfies chatbot/automated-communication disclosure laws (e.g., California B.O.T. Act, Utah AI disclosure rules, EU AI Act transparency duties) and that marketing claims about "super intelligence" are not misleading (FTC).
 17. **Language:** English only; the app UI is Spanish/English. Consider Spanish versions for consumer-facing markets.
 18. Address, phone and email addresses are taken from the public site; confirm that the four mailboxes exist and are monitored (legal requests, privacy requests, DMCA, careers).
 
 ## 9. Open questions for counsel
 
-- Entity structure: is Luxor Intelligence LLC the contracting party for Roosevelt, or another entity (e.g., Udreamms LLC billing via Stripe)? Align Terms, Privacy, Stripe, Meta business verification and app store-type listings.
+- Entity structure: is Luxor Intelligence LLC the contracting party for elizmey, or another entity (e.g., Udreamms LLC billing via Stripe)? Align Terms, Privacy, Stripe, Meta business verification and app store-type listings.
 - Do we need a separate Cookie Policy, Acceptable Use Policy, DPA, SLA, Subprocessor list page and Refund Policy as standalone documents?
-- Meta/WhatsApp: confirm Roosevelt qualifies as a Tech Provider/Solution Partner scenario and what additional contract terms apply when clients connect their own WABAs.
+- Meta/WhatsApp: confirm elizmey qualifies as a Tech Provider/Solution Partner scenario and what additional contract terms apply when clients connect their own WABAs.
 - Is the AI-generated outreach and auto-reply functionality subject to additional disclosure rules (bot disclosure laws, FTC endorsement guidance, state chatbot laws)?
 - Biometric/voice features (voice center, meet agents): any recording/consent obligations (two-party consent states, BIPA-type laws)?
 - Data retention periods: set by law and by contract; confirm schedule.

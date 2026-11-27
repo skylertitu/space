@@ -1,6 +1,6 @@
-# 🏛️ Arquitectura del Sistema Roosevelt
+# 🏛️ Arquitectura del Sistema elizmey
 
-Esta carpeta documenta la arquitectura técnica, el modelo de datos y los patrones de diseño de **Roosevelt**.
+Esta carpeta documenta la arquitectura técnica, el modelo de datos y los patrones de diseño de **elizmey**.
 
 ---
 

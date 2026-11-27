@@ -31,7 +31,7 @@ import {
     findGhostEntities,
     filterRealEntities,
 } from '@/lib/entitySlug';
-import { AskRooseveltBar } from '@/components/floating-bars/AskRooseveltBar';
+import { AskElizmeyBar } from '@/components/floating-bars/AskElizmeyBar';
 import { LeftFloatingBar } from '@/components/floating-bars/LeftFloatingBar';
 import { RightFloatingBar } from '@/components/floating-bars/RightFloatingBar';
 
@@ -955,7 +955,7 @@ export default function NucleoPage() {
                 )}
             </AnimatePresence>
 
-            <AskRooseveltBar />
+            <AskElizmeyBar />
 
         </div>
     );

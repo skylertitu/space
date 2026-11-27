@@ -12,8 +12,8 @@ if (!process.env.FIRESTORE_EMULATOR_HOST) {
     console.error('ABORTADO: FIRESTORE_EMULATOR_HOST no está definido. Estas pruebas solo corren contra el emulador.');
     process.exit(2);
 }
-process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = 'demo-roosevelt-test';
-process.env.GCLOUD_PROJECT = 'demo-roosevelt-test';
+process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID = 'demo-elizmey-test';
+process.env.GCLOUD_PROJECT = 'demo-elizmey-test';
 process.env.META_APP_SECRET = 'test_meta_secret';
 process.env.TWITTER_CONSUMER_SECRET = 'test_x_secret';
 process.env.GMAIL_CLIENT_SECRET = 'test_gmail_secret';
@@ -94,7 +94,7 @@ async function main() {
     // =====================================================================
     console.log('\n1) Reglas de Firestore (cliente web)');
     const env = await initializeTestEnvironment({
-        projectId: 'demo-roosevelt-test',
+        projectId: 'demo-elizmey-test',
         firestore: { rules: readFileSync((process.env.ROOT_DIR || '.') + '/firestore.rules', 'utf8'), host: process.env.FIRESTORE_EMULATOR_HOST!.split(':')[0], port: Number(process.env.FIRESTORE_EMULATOR_HOST!.split(':')[1]) },
     });
     await env.withSecurityRulesDisabled(async (ctx) => {
@@ -302,7 +302,7 @@ async function main() {
     // =====================================================================
     console.log('\n10) Suscripciones: el plan no se puede falsificar');
     const subEnv = await initializeTestEnvironment({
-        projectId: 'demo-roosevelt-test',
+        projectId: 'demo-elizmey-test',
         firestore: { rules: readFileSync((process.env.ROOT_DIR || '.') + '/firestore.rules', 'utf8'), host: process.env.FIRESTORE_EMULATOR_HOST!.split(':')[0], port: Number(process.env.FIRESTORE_EMULATOR_HOST!.split(':')[1]) },
     });
     await subEnv.withSecurityRulesDisabled(async (ctx) => {

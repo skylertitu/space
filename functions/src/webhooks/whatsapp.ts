@@ -1,15 +1,15 @@
 import * as functions from 'firebase-functions';
 import axios from 'axios';
-import { ROOSEVELT_API_BASE } from '../config';
+import { ELIZMEY_API_BASE } from '../config';
 import { regionalFunctions } from '../region';
 
 /**
  * WhatsApp webhook compatibility endpoint (Firebase → Vercel).
  * Meta may still point at Cloud Functions; this proxies to the Next.js queue engine on Vercel.
- * Recommended Meta callback: https://www.byroosevelt.com/api/whatsapp/webhook
+ * Recommended Meta callback: https://elizmey.com/api/whatsapp/webhook
  */
 export const whatsappWebhook = regionalFunctions.https.onRequest(async (req, res) => {
-    const target = `${ROOSEVELT_API_BASE.replace(/\/$/, '')}/api/whatsapp/webhook`;
+    const target = `${ELIZMEY_API_BASE.replace(/\/$/, '')}/api/whatsapp/webhook`;
 
     try {
         if (req.method === 'GET') {

@@ -1,6 +1,6 @@
 # 🔐 Diccionario Completo de Variables de Entorno
 
-Este documento especifica cada variable requerida por **Roosevelt**.
+Este documento especifica cada variable requerida por **elizmey**.
 
 ---
 
@@ -10,9 +10,9 @@ Variables públicas requeridas por Next.js para inicializar Firebase en el naveg
 
 ```env
 NEXT_PUBLIC_FIREBASE_API_KEY=AIzaSy...
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=roosevelt-491004.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=roosevelt-491004
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=roosevelt-491004.firebasestorage.app
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=elizmey-8dc59.firebaseapp.com
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=elizmey-8dc59
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=elizmey-8dc59.firebasestorage.app
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=1020063608717
 NEXT_PUBLIC_FIREBASE_APP_ID=1:1020063608717:web:98de72709bcfdbe1dd17c4
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=G-0TKKBFH291
@@ -46,7 +46,7 @@ META_APP_SECRET=tu_app_secret_de_meta
 ```env
 GMAIL_CLIENT_ID=xxxxx.apps.googleusercontent.com
 GMAIL_CLIENT_SECRET=GOCSPX-xxxxx
-GMAIL_REDIRECT_URI=https://roosevelt-two.vercel.app/api/gmail/callback
+GMAIL_REDIRECT_URI=https://elizmey.com/api/gmail/callback
 ```
 * **Uso:** Sincronización de correos de Gmail en la suite.
 * **Importante:** Si estas variables no están en Vercel, la aplicación arrojará el error `Ensure GMAIL_CLIENT_ID is set`.

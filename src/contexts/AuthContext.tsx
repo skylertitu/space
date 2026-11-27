@@ -73,7 +73,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const logoutDemo = () => {
         try {
             localStorage.removeItem('elizmey_demo_mode');
-            localStorage.removeItem('roosevelt_demo_mode');
         } catch {}
         setCurrentUser(null);
         setIsDemo(false);
@@ -94,8 +93,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
             return;
         }
 
-        const saved = localStorage.getItem('elizmey_active_entity') || localStorage.getItem('roosevelt_active_entity');
-        const savedRoute = localStorage.getItem('elizmey_active_entity_route') || localStorage.getItem('roosevelt_active_entity_route');
+        const saved = localStorage.getItem('elizmey_active_entity');
+        const savedRoute = localStorage.getItem('elizmey_active_entity_route');
         if (saved) {
             setActiveEntityState(saved);
             setActiveEntityRoute(savedRoute || saved);
@@ -112,17 +111,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                     setIsDemo(false);
                     try {
                         localStorage.removeItem('elizmey_demo_mode');
-                        localStorage.removeItem('roosevelt_demo_mode');
                     } catch {}
 
                     // Aislamiento en navegadores compartidos: la entidad activa guardada pertenece a un solo usuario.
                     try {
-                        const lastUid = localStorage.getItem('elizmey_last_uid') || localStorage.getItem('roosevelt_last_uid');
+                        const lastUid = localStorage.getItem('elizmey_last_uid');
                         if (lastUid && lastUid !== user.uid) {
                             localStorage.removeItem('elizmey_active_entity');
                             localStorage.removeItem('elizmey_active_entity_route');
-                            localStorage.removeItem('roosevelt_active_entity');
-                            localStorage.removeItem('roosevelt_active_entity_route');
                             setActiveEntityState('life');
                             setActiveEntityRoute('life');
                         }
@@ -229,7 +225,6 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                 } else {
                     try {
                         localStorage.removeItem('elizmey_demo_mode');
-                        localStorage.removeItem('roosevelt_demo_mode');
                     } catch { /* localStorage no disponible */ }
                     setCurrentUser(null);
                     setIsDemo(false);

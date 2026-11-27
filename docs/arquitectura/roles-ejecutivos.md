@@ -1,6 +1,6 @@
 # 👔 Roles Ejecutivos del Núcleo (`/home/[entityId]/`)
 
-Para organizar las operaciones de cualquier empresa, Roosevelt divide sus funcionalidades en cuatro roles ejecutivos clave:
+Para organizar las operaciones de cualquier empresa, elizmey divide sus funcionalidades en cuatro roles ejecutivos clave:
 
 ---
 

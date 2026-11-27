@@ -105,7 +105,7 @@ function getVertexAI(location: string = 'us-central1') {
     }
   }
 
-  const project = saProject || process.env.GOOGLE_CLOUD_PROJECT || 'roosevelt-491004';
+  const project = saProject || process.env.GOOGLE_CLOUD_PROJECT || 'elizmey-8dc59';
 
   try {
     return new VertexAI({
@@ -525,7 +525,7 @@ async function callVertex(modelName: string, messages: any[], fileContext: strin
     const token = await client.getAccessToken();
     const accessToken = token.token;
 
-    const project = credentials.project_id || 'roosevelt-491004';
+    const project = credentials.project_id || 'elizmey-8dc59';
     const location = 'us-central1';
     const modelId = modelName.includes('pro') ? 'gemini-1.5-pro' : 'gemini-1.5-flash';
     

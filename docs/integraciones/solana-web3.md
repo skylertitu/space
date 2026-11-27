@@ -1,6 +1,6 @@
 # 🪙 Integración Solana Web3
 
-Roosevelt incorpora capacidades Web3 basadas en la blockchain de **Solana**, permitiendo la interacción con billeteras no custodiales y transacciones de tokens digitales.
+elizmey incorpora capacidades Web3 basadas en la blockchain de **Solana**, permitiendo la interacción con billeteras no custodiales y transacciones de tokens digitales.
 
 ---
 

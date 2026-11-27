@@ -1,6 +1,6 @@
 # 🏢 Modelo Multi-Tenant y Base de Datos
 
-Roosevelt está diseñado desde sus cimientos como una plataforma **Multi-Tenant jerárquica**, donde cada usuario registrado puede ser dueño o miembro de múltiples **Entidades** (empresas, sucursales o marcas independientes).
+elizmey está diseñado desde sus cimientos como una plataforma **Multi-Tenant jerárquica**, donde cada usuario registrado puede ser dueño o miembro de múltiples **Entidades** (empresas, sucursales o marcas independientes).
 
 ---
 

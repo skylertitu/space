@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export function AskRooseveltBar() {
+export function AskElizmeyBar() {
     const [isExpanded, setIsExpanded] = useState(false);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [showMoreUploads, setShowMoreUploads] = useState(false);
@@ -234,7 +234,7 @@ export function AskRooseveltBar() {
                             </AnimatePresence>
                         </div>
 
-                        {/* Central Input / Placeholder ("Ask Roosevelt") */}
+                        {/* Central Input / Placeholder ("Ask elizmey") */}
                         <input
                             ref={inputRef}
                             type="text"

@@ -1,6 +1,6 @@
 # 🔌 Centro de Integraciones
 
-Roosevelt centraliza conexiones con múltiples servicios de terceros para enriquecer la automatización de cada entidad.
+elizmey centraliza conexiones con múltiples servicios de terceros para enriquecer la automatización de cada entidad.
 
 ---
 

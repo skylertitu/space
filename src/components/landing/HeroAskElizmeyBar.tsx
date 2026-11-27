@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 
 const MODELS = ['Aether', 'Synapse', 'Logos', 'Chronos', 'Mentis'] as const;
 
-export function HeroAskRooseveltBar() {
+export function HeroAskElizmeyBar() {
     const router = useRouter();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const [showMoreUploads, setShowMoreUploads] = useState(false);

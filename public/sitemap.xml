@@ -2,21 +2,21 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <!-- Página Principal -->
   <url>
-    <loc>https://byroosevelt.com/</loc>
+    <loc>https://elizmey.com/</loc>
     <lastmod>2026-06-29</lastmod>
     <priority>1.00</priority>
   </url>
   
   <!-- Planes y Precios -->
   <url>
-    <loc>https://byroosevelt.com/planes</loc>
+    <loc>https://elizmey.com/planes</loc>
     <lastmod>2026-06-29</lastmod>
     <priority>0.80</priority>
   </url>
 
   <!-- Login -->
   <url>
-    <loc>https://byroosevelt.com/login</loc>
+    <loc>https://elizmey.com/login</loc>
     <lastmod>2026-06-29</lastmod>
     <priority>0.80</priority>
   </url>

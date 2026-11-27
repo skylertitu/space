@@ -26,7 +26,7 @@ Google clasifica el acceso a la bandeja de entrada (`gmail.readonly` y `gmail.se
 * **Modo Desarrollo / Pruebas Internas:**
   1. Ve a [Google Cloud Console](https://console.cloud.google.com) → **APIs y servicios** → **Pantalla de consentimiento de OAuth**.
   2. Añade los correos de tu equipo a la sección **"Usuarios de prueba" (Test users)**.
-  3. Al ingresar, el usuario debe pulsar en *"Configuración avanzada"* → *"Ir a Roosevelt (no seguro)"*.
+  3. Al ingresar, el usuario debe pulsar en *"Configuración avanzada"* → *"Ir a elizmey (no seguro)"*.
 * **Modo Producción (Público general):**
   1. Publica una Política de Privacidad y Términos de Servicio en tu dominio.
   2. En Google Cloud Console, pulsa en **"Preparar para verificación"**.

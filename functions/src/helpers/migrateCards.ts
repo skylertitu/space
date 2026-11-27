@@ -6,7 +6,7 @@ import { regionalFunctions } from '../region';
  * ONE-TIME MIGRATION: Adds `platform_ids`, `channel`, and `contactNumberClean`
  * to existing Kanban cards that were created before the omnichannel refactor.
  *
- * CALL ONCE via: GET https://us-west3-roosevelt-491004.cloudfunctions.net/migrateCards?secret=...
+ * CALL ONCE via: GET https://us-west3-elizmey-8dc59.cloudfunctions.net/migrateCards?secret=...
  * After migration is confirmed, remove this function and redeploy.
  */
 export const migrateCards = regionalFunctions.https.onRequest(async (req, res) => {

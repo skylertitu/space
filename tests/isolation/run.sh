@@ -6,5 +6,5 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 export PATH="$HOME/tools/jdk-21.0.12.1+1-jre/bin:$PATH"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 cd "$ROOT"
-firebase emulators:exec --only firestore --project demo-roosevelt-test \
+firebase emulators:exec --only firestore --project demo-elizmey-test \
   "cd '$TMP' && ROOT_DIR='$ROOT' '$ROOT/node_modules/.bin/tsx' --tsconfig '$ROOT/tsconfig.json' '$ROOT/tests/isolation/run.ts'"

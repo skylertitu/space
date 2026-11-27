@@ -8,7 +8,7 @@ import { ArrowRight, ChevronDown, MessageSquare } from 'lucide-react';
 
 
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
-import { HeroAskRooseveltBar } from '@/components/landing/HeroAskRooseveltBar';
+import { HeroAskElizmeyBar } from '@/components/landing/HeroAskElizmeyBar';
 import { useLanguage } from '@/contexts/LanguageContext';
 
 import { InnovationSection } from '@/components/home/InnovationSection';
@@ -140,7 +140,7 @@ const WaveTitle = ({ replay = false }: { replay?: boolean }) => {
         <React.Fragment key={li}>
           {li > 0 && <br className="hidden md:block" />}
           {words.map((word, wi) => {
-            const isBrand = word === 'elizmey' || word === 'Roosevelt';
+            const isBrand = word === 'elizmey';
             return (
               <React.Fragment key={wi}>
                 <span aria-hidden="true" className="inline-block whitespace-nowrap">
@@ -275,7 +275,7 @@ export default function LandingPage() {
     <div className="min-h-[100svh] bg-black text-white relative flex flex-col selection:bg-white/10 overflow-x-hidden">
       <LandingNavbar />
 
-      {/* Central Roosevelt AI GIF - Low Z-index */}
+      {/* Central elizmey GIF - Low Z-index */}
       <div className="absolute top-0 left-0 w-full h-[100svh] pointer-events-none z-0 opacity-100 overflow-hidden">
         <img
           src="https://firebasestorage.googleapis.com/v0/b/roosevelt-491004.firebasestorage.app/o/square.gif?alt=media&token=fffc42d4-05c9-4b9f-8c9d-4d17fc4809c9"
@@ -311,14 +311,14 @@ export default function LandingPage() {
           <WaveParagraph onCollapse={() => setTitleRun(1)} />
         </motion.div>
 
-        {/* Barra Ask Roosevelt, justo debajo del texto */}
+        {/* Barra Ask elizmey, justo debajo del texto */}
         <motion.div
           initial={{ opacity: 0, y: 30 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.8, ease: "easeOut", delay: 0.2 }}
           className="w-full flex justify-center shrink-0 relative -top-[19px]"
         >
-          <HeroAskRooseveltBar />
+          <HeroAskElizmeyBar />
         </motion.div>
 
 
@@ -331,11 +331,11 @@ export default function LandingPage() {
         <ArchitectureSection />
         <BracketsSectionClient />
         <JoinSection />
-        {/* ShowcaseSection and PillarsSection with Roosevelt AI Background */}
+        {/* ShowcaseSection and PillarsSection with elizmey background */}
         <div className="relative overflow-hidden w-full">
           <div className="absolute inset-0 pointer-events-none z-0 opacity-80 overflow-hidden flex items-center justify-center">
             <img
-              src="/assets/Roosevelt Ai.gif"
+              src="/assets/elizmey-hero.gif"
               alt="elizmey Background"
               className="w-full max-w-[110vw] md:max-w-[90vw] xl:max-w-6xl h-auto scale-[1.55] md:scale-[1.35] xl:scale-[1.35] object-cover opacity-80"
               loading="lazy"

@@ -64,7 +64,7 @@ export const LanguageProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    const stored = (localStorage.getItem('elizmey_lang') || localStorage.getItem('roosevelt_lang')) as Language;
+    const stored = (localStorage.getItem('elizmey_lang')) as Language;
     if (stored && (stored === 'es' || stored === 'en')) {
       setLanguageState(stored);
     } else {

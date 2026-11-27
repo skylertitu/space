@@ -5,7 +5,7 @@ if (!admin.apps.length) {
 
 /**
  * Firebase Functions (us-west3) — backend utilities + WhatsApp webhook proxy.
- * Web app + primary bot engine: Vercel (www.byroosevelt.com).
+ * Web app + primary bot engine: Vercel (elizmey.com).
  */
 export { whatsappWebhook } from './webhooks/whatsapp';
 export { moveCard } from './helpers/kanbanOperations';

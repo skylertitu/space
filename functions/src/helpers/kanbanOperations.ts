@@ -4,7 +4,7 @@ import { UnifiedMessage } from '../types/message';
 import { regionalFunctions } from '../region';
 
 /**
- * ROOSEVELT KANBAN MASTER OPERATIONS (FINAL SYNC)
+ * ELIZMEY KANBAN MASTER OPERATIONS (FINAL SYNC)
  */
 
 export async function handleKanbanUpdateOmni(message: UnifiedMessage, userId?: string, entityId?: string): Promise<any> {

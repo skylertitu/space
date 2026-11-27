@@ -1,6 +1,6 @@
 # 💬 Integración con WhatsApp (Meta Cloud API & Webhooks)
 
-La integración con WhatsApp permite la comunicación bidireccional entre clientes y los agentes de IA o humanos dentro de la suite Roosevelt.
+La integración con WhatsApp permite la comunicación bidireccional entre clientes y los agentes de IA o humanos dentro de la suite elizmey.
 
 ---
 
@@ -19,7 +19,7 @@ Firebase Cloud Function (/whatsappWebhook)
 Firestore (`coo/whatsapp/conversations/{id}`)
        │ (Snapshot listener / Socket.IO)
        ▼
-Bandeja Omnichannel de Roosevelt (`/home/[entityId]/coo/whatsapp`)
+Bandeja Omnichannel de elizmey (`/home/[entityId]/coo/whatsapp`)
 ```
 
 ---
@@ -29,6 +29,6 @@ Bandeja Omnichannel de Roosevelt (`/home/[entityId]/coo/whatsapp`)
 1. Accede a [developers.facebook.com](https://developers.facebook.com) y abre tu aplicación.
 2. En el panel izquierdo, selecciona **WhatsApp** → **Configuración**.
 3. En la sección **Webhook**:
-   - **URL de devolución de llamada:** `https://us-central1-roosevelt-491004.cloudfunctions.net/whatsappWebhook` (o la URL de tu endpoint).
+   - **URL de devolución de llamada:** `https://us-west3-elizmey-8dc59.cloudfunctions.net/whatsappWebhook` (o la URL de tu endpoint).
    - **Token de verificación:** El mismo valor definido en `kamban_VERIFY_TOKEN`.
 4. En **Campos de suscripción**, marca: `messages`.

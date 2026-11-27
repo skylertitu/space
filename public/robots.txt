@@ -6,4 +6,4 @@ Disallow: /perfil/
 Disallow: /nucleo/
 Disallow: /application/
 
-Sitemap: https://byroosevelt.com/sitemap.xml
+Sitemap: https://elizmey.com/sitemap.xml

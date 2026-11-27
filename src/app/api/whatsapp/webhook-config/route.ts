@@ -54,7 +54,7 @@ export async function GET(req: Request) {
                 note: 'Recomendado en Meta: URL en Vercel (bot + omnichannel). Firebase solo hace proxy de respaldo en us-west3.',
             },
             firebaseProxy: {
-                callbackUrl: `https://us-west3-roosevelt-491004.cloudfunctions.net/whatsappWebhook`,
+                callbackUrl: `https://us-west3-elizmey-8dc59.cloudfunctions.net/whatsappWebhook`,
                 note: 'Solo si Meta ya apunta a Cloud Functions. Reenvía automáticamente a Vercel.',
             },
             tenant: {

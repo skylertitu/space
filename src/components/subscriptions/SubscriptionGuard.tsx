@@ -16,12 +16,6 @@ export default function SubscriptionGuard({ children }: SubscriptionGuardProps) 
 
   useEffect(() => {
     if (!loading) {
-      const hasBypass = typeof window !== 'undefined' && (
-        localStorage.getItem('elizmey_bypass') === 'elizmey2025' ||
-        localStorage.getItem('roosevelt_bypass') === 'roosevelt2025'
-      );
-      if (hasBypass) return;
-
       // If no active subscription, redirect to subscriptions page
       if (status !== 'active' || isExpired) {
         if (isExpired) {
@@ -34,12 +28,8 @@ export default function SubscriptionGuard({ children }: SubscriptionGuardProps) 
     }
   }, [status, isExpired, loading, router]);
 
-  const hasBypass = typeof window !== 'undefined' && (
-    localStorage.getItem('elizmey_bypass') === 'elizmey2025' ||
-    localStorage.getItem('roosevelt_bypass') === 'roosevelt2025'
-  );
-
-  if (loading && !hasBypass) {
+  // Sin desbloqueo local del navegador: el plan lo decide siempre el servidor.
+  if (loading) {
     return (
       <div className="flex items-center justify-center h-screen bg-black text-white">
         <Loader2 className="w-10 h-10 animate-spin text-blue-500" />
@@ -48,8 +38,8 @@ export default function SubscriptionGuard({ children }: SubscriptionGuardProps) 
     );
   }
 
-  // If subscription is active and not expired, or bypass code is active, render children
-  if ((status === 'active' && !isExpired) || hasBypass) {
+  // If subscription is active and not expired, render children
+  if (status === 'active' && !isExpired) {
     return <>{children}</>;
   }
 

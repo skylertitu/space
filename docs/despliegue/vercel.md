@@ -1,6 +1,6 @@
 # 🌐 Despliegue de Frontend en Vercel
 
-El frontend de Roosevelt está optimizado para ejecutarse en la infraestructura serverless y Edge de **Vercel**.
+El frontend de elizmey está optimizado para ejecutarse en la infraestructura serverless y Edge de **Vercel**.
 
 ---
 

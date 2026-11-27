@@ -108,7 +108,7 @@ function getVertexAI() {
       }
     }
 
-    const project = saProject || process.env.GOOGLE_CLOUD_PROJECT || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'roosevelt-491004';
+    const project = saProject || process.env.GOOGLE_CLOUD_PROJECT || process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || 'elizmey-8dc59';
     const location = 'us-central1';
 
     try {

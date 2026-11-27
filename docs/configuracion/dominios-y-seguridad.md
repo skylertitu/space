@@ -10,9 +10,9 @@ En [Firebase Console](https://console.firebase.google.com/) → **Authentication
 
 Asegúrate de agregar:
 - `localhost` (para desarrollo local)
-- `roosevelt-two.vercel.app` (despliegue en Vercel)
-- `byroosevelt.com` (dominio oficial en producción)
-- `roosevelt-491004.firebaseapp.com` (dominio por defecto)
+- `elizmey.com` (despliegue en Vercel)
+- `elizmey.com` (dominio oficial en producción)
+- `elizmey-8dc59.firebaseapp.com` (dominio por defecto)
 
 > Si falta alguno de estos dominios, Firebase arrojará el error `auth/unauthorized-domain` cuando un usuario intente iniciar sesión con Google.
 
@@ -31,4 +31,4 @@ headers: [
 ]
 ```
 
-Este encabezado es imprescindible para permitir que los popups de **Google Sign-In**, **Gmail OAuth** y **Phantom Wallet** puedan comunicarse de regreso con la ventana principal de Roosevelt tras completar la autenticación.
+Este encabezado es imprescindible para permitir que los popups de **Google Sign-In**, **Gmail OAuth** y **Phantom Wallet** puedan comunicarse de regreso con la ventana principal de elizmey tras completar la autenticación.

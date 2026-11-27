@@ -6,9 +6,16 @@ const CLIENT_ID = process.env.GMAIL_CLIENT_ID?.replace(/\"/g, '').trim();
 const REDIRECT_URI = process.env.GMAIL_REDIRECT_URI?.replace(/\"/g, '').trim();
 
 export async function GET(req: Request) {
+    const { searchParams } = new URL(req.url);
+
+    // Fast status check to verify if Gmail OAuth is configured
+    if (searchParams.get('check') === 'true') {
+        return NextResponse.json({ configured: Boolean(CLIENT_ID) });
+    }
+
     const denied = await guardApi(req);
     if (denied) return denied;
-    const { searchParams } = new URL(req.url);
+
     const userId = searchParams.get('u');
     const entityId = searchParams.get('e');
     const loginHint = searchParams.get('hint')?.trim() || '';
@@ -29,11 +36,11 @@ export async function GET(req: Request) {
     const dynamicRedirect = host ? `${protocol}://${host}/api/gmail/callback` : REDIRECT_URI;
 
     if (!CLIENT_ID || !dynamicRedirect) {
-        console.error('[Gmail Auth Error] Missing configuration (CLIENT_ID or REDIRECT_URI)');
         return NextResponse.json({ 
             error: 'Missing Gmail configuration', 
-            details: 'Ensure GMAIL_CLIENT_ID is set and redirected properly.',
-        }, { status: 500 });
+            configured: false,
+            details: 'La conexión con Gmail aún no está disponible en la plataforma.',
+        }, { status: 400 });
     }
 
     const scopes = [

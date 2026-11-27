@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, X, CheckCircle2, ShieldCheck, Plus, Star, Trash2, Building2, User } from 'lucide-react';
+import { Mail, X, CheckCircle2, ShieldCheck, Plus, Star, Trash2, Building2, User, AlertCircle } from 'lucide-react';
 import { db } from '@/lib/firebase';
 import {
     collection,
@@ -39,8 +39,18 @@ export default function GmailModal({ isOpen, onClose, activeEntity, currentUser 
     const [accounts, setAccounts] = useState<GmailAccountSummary[]>([]);
     const [loading, setLoading] = useState(true);
     const [connecting, setConnecting] = useState(false);
+    const [isConfigured, setIsConfigured] = useState<boolean | null>(null);
 
     const isConnected = isGmailRegistryConnected(registry) || accounts.length > 0;
+
+    // Check if Gmail OAuth is configured on server
+    useEffect(() => {
+        if (!isOpen) return;
+        fetch('/api/gmail/auth-url?check=true')
+            .then((r) => r.json())
+            .then((d) => setIsConfigured(Boolean(d?.configured)))
+            .catch(() => setIsConfigured(false));
+    }, [isOpen]);
 
     useEffect(() => {
         if (!isOpen || !userId || !entityId) return;
@@ -80,6 +90,15 @@ export default function GmailModal({ isOpen, onClose, activeEntity, currentUser 
             toast.error('Inicia sesión y selecciona una entidad.');
             return;
         }
+
+        if (isConfigured === false) {
+            toast.info('La conexión con Gmail aún no está disponible.', {
+                description: 'Estamos habilitando esta integración. Vuelve a intentarlo más adelante.',
+                duration: 6000,
+            });
+            return;
+        }
+
         setConnecting(true);
         try {
             const result = await openGmailConnectPopup({
@@ -94,9 +113,9 @@ export default function GmailModal({ isOpen, onClose, activeEntity, currentUser 
             } else if (result === 'error') {
                 toast.error('No se pudo conectar Gmail.');
             }
-        } catch (error) {
+        } catch (error: any) {
             console.error('Gmail connect error:', error);
-            toast.error('Fallo de conexión con el servidor.');
+            toast.error(error?.message || 'No se pudo iniciar la conexión con Gmail.');
         } finally {
             setConnecting(false);
         }
@@ -224,7 +243,21 @@ export default function GmailModal({ isOpen, onClose, activeEntity, currentUser 
                                             dominio propio.
                                         </p>
 
-                                        {isGoogleLoginUser(currentUser as any) && currentUser?.email && (
+                                        {isConfigured === false && (
+                                            <div className="mb-6 max-w-md rounded-2xl border border-amber-500/25 bg-amber-500/10 p-4">
+                                                <div className="flex items-start gap-3">
+                                                    <AlertCircle className="w-5 h-5 text-amber-400 shrink-0 mt-0.5" />
+                                                    <div>
+                                                        <p className="text-xs font-semibold text-amber-300">Gmail estará disponible pronto</p>
+                                                        <p className="text-[11px] text-white/65 mt-1 leading-relaxed">
+                                                            Estamos habilitando la conexión con Gmail en la plataforma. Podrás vincular tu cuenta en cuanto esté activa.
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {isConfigured !== false && isGoogleLoginUser(currentUser as any) && currentUser?.email && (
                                             <div className="mb-6 max-w-md rounded-2xl border border-[#EA4335]/20 bg-[#EA4335]/5 p-4">
                                                 <p className="text-[12px] text-white/70">
                                                     Entraste con{' '}
@@ -237,9 +270,17 @@ export default function GmailModal({ isOpen, onClose, activeEntity, currentUser 
                                         <button
                                             onClick={() => handleConnectGmail('default')}
                                             disabled={connecting}
-                                            className="h-14 max-w-md rounded-full bg-[#EA4335] text-[11px] font-bold uppercase tracking-[0.25em] text-white hover:bg-[#d93025] disabled:opacity-50"
+                                            className={`h-14 max-w-md rounded-full text-[11px] font-bold uppercase tracking-[0.25em] text-white transition-all disabled:opacity-50 ${
+                                                isConfigured === false
+                                                    ? 'bg-white/10 hover:bg-white/15 text-white/70 border border-white/15'
+                                                    : 'bg-[#EA4335] hover:bg-[#d93025]'
+                                            }`}
                                         >
-                                            {connecting ? 'Conectando…' : 'Conectar primera cuenta'}
+                                            {connecting
+                                                ? 'Conectando…'
+                                                : isConfigured === false
+                                                    ? 'Configuración de Google Pendiente'
+                                                    : 'Conectar primera cuenta'}
                                         </button>
                                     </div>
                                 ) : (

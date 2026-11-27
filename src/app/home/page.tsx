@@ -218,8 +218,10 @@ export default function NucleoPage() {
                 setEntities(ents.length > 0 ? ents : DEFAULT_DEMO_ENTITIES);
             }, (error) => {
                 clearTimeout(safetyTimeout);
-                console.warn("Could not load entities from Firestore (handled):", error);
-                loadLocalFallback();
+                // Cuenta real: no mostrar entornos guardados solo en el navegador (podrían no existir en el servidor).
+                console.error("Could not load entities from Firestore:", error);
+                toast.error('No se pudieron cargar tus entornos. Revisa tu conexión y recarga la página.');
+                setEntities((prev) => prev.length > 0 ? prev : DEFAULT_DEMO_ENTITIES);
             });
             return () => {
                 clearTimeout(safetyTimeout);
@@ -361,19 +363,8 @@ export default function NucleoPage() {
             setCreationCategory('profesional');
             setProfessionalSubtype('empresa');
         } catch (error: any) {
-            console.warn("Firestore entity creation error, falling back locally:", error);
-            setEntities((prev) => {
-                const updated = [...prev, newEntity];
-                try {
-                    localStorage.setItem('elizmey_demo_entities', JSON.stringify(updated));
-                } catch {}
-                return updated;
-            });
-            toast.success('Entorno creado con éxito');
-            setIsCreating(false);
-            setInputValue('');
-            setCreationCategory('profesional');
-            setProfessionalSubtype('empresa');
+            console.error("Firestore entity creation error:", error);
+            toast.error('No se pudo crear el entorno. Revisa tu conexión e inténtalo de nuevo.');
         } finally {
             setCreatingProgress(false);
         }
@@ -473,20 +464,8 @@ export default function NucleoPage() {
             toast.success('Environment updated successfully');
             handleCloseEdit();
         } catch (error) {
-            console.warn("Error saving entity changes to Firestore, fallback local:", error);
-            setEntities((prev) => {
-                const updated = prev.map((e) => e.id === editEntity.id ? {
-                    ...e,
-                    name: inputValue.trim(),
-                    slug: slugValue.trim().toLowerCase(),
-                } : e);
-                try {
-                    localStorage.setItem('elizmey_demo_entities', JSON.stringify(updated));
-                } catch {}
-                return updated;
-            });
-            toast.success('Environment updated successfully');
-            handleCloseEdit();
+            console.error("Error saving entity changes to Firestore:", error);
+            toast.error('No se pudieron guardar los cambios. Inténtalo de nuevo.');
         } finally {
             setSavingEdit(false);
         }
@@ -515,16 +494,8 @@ export default function NucleoPage() {
             toast.success(newStatus === 'archived' ? 'Environment archived successfully' : 'Environment restored successfully');
             setArchiveEntity(null);
         } catch (error) {
-            console.warn("Error toggling archive in Firestore, fallback local:", error);
-            setEntities((prev) => {
-                const updated = prev.map((e) => e.id === entity.id ? { ...e, status: newStatus } : e);
-                try {
-                    localStorage.setItem('elizmey_demo_entities', JSON.stringify(updated));
-                } catch {}
-                return updated;
-            });
-            toast.success(newStatus === 'archived' ? 'Environment archived successfully' : 'Environment restored successfully');
-            setArchiveEntity(null);
+            console.error("Error toggling archive in Firestore:", error);
+            toast.error(newStatus === 'archived' ? 'No se pudo archivar el entorno.' : 'No se pudo restaurar el entorno.');
         }
     };
 
@@ -568,17 +539,8 @@ export default function NucleoPage() {
             setDeleteEntity(null);
             setInputValue('');
         } catch (error) {
-            console.warn("Error deleting environment in Firestore, fallback local:", error);
-            setEntities((prev) => {
-                const updated = prev.filter((e) => e.id !== deleteEntity.id);
-                try {
-                    localStorage.setItem('elizmey_demo_entities', JSON.stringify(updated));
-                } catch {}
-                return updated;
-            });
-            toast.success('Environment deleted successfully');
-            setDeleteEntity(null);
-            setInputValue('');
+            console.error("Error deleting environment in Firestore:", error);
+            toast.error('No se pudo eliminar el entorno. Inténtalo de nuevo.');
         }
     };
 

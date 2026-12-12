@@ -3,15 +3,18 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { auth, db } from '@/lib/firebase';
-import { collection, doc, getDoc, getDocs, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteDoc, doc, getDoc, getDocs, runTransaction, setDoc } from 'firebase/firestore';
 import { provisionEntityMold, ensureEntityMoldUpToDate } from '@/lib/mold/entityMold';
-import { claimEntitySlug, filterRealEntities, generateUniqueEntitySlug } from '@/lib/entitySlug';
+import { claimEntitySlug, filterRealEntities, generateUniqueEntitySlug, releaseEntitySlug } from '@/lib/entitySlug';
 
 import { usePathname } from 'next/navigation';
 import { installApiAuthFetch } from '@/lib/installApiAuthFetch';
 
 // Debe instalarse a nivel de módulo: los hijos hacen fetch en sus efectos antes que este provider.
 installApiAuthFetch();
+
+// Evita ejecuciones concurrentes de inicialización para el mismo uid (race condition en React/StrictMode/redirects)
+const initInFlightUids = new Set<string>();
 
 interface AuthContextType {
     currentUser: User | null;
@@ -108,31 +111,36 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                     setCurrentUser(user);
                     setLoading(false);
 
-                    // Sincronización y provisión en segundo plano (con timeout para no congelar la app si Firestore está inalcanzable)
+                    // Sincronización y provisión en segundo plano (con lock + transacción atómica para evitar entidades duplicadas)
                     (async () => {
+                        if (initInFlightUids.has(user.uid)) return;
+                        initInFlightUids.add(user.uid);
                         try {
                             const initPromise = (async () => {
                                 const userDocRef = doc(db, 'users', user.uid);
-                                const docSnap = await getDoc(userDocRef);
-                                if (!docSnap.exists()) {
-                                    // 1. Root Document
-                                    await setDoc(userDocRef, {
+                                const isNewUser = await runTransaction(db, async (tx) => {
+                                    const snap = await tx.get(userDocRef);
+                                    if (snap.exists()) {
+                                        tx.update(userDocRef, { lastLogin: new Date() });
+                                        return false;
+                                    }
+                                    tx.set(userDocRef, {
                                         name: user.displayName || 'Unnamed User',
                                         email: user.email,
                                         createdAt: new Date(),
-                                        lastLogin: new Date()
+                                        lastLogin: new Date(),
                                     });
-                                    
-                                    const randomCompanyId = `company_${Math.random().toString(36).substring(2, 9)}`;
+                                    return true;
+                                });
 
-                                    // 2. Seed Entities ('life', and one dynamic company)
+                                if (isNewUser) {
+                                    // Una cuenta nueva comienza únicamente con el perfil Personal ('life').
+                                    // Las empresas las crea el usuario manualmente desde el botón "+" en /home.
                                     const initialEntities = [
-                                        { id: 'life', name: 'Personal', desc: 'Personal OS', type: 'persona' },
-                                        { id: randomCompanyId, name: 'Mi Primera Empresa', desc: 'Business OS', type: 'empresa' }
+                                        { id: 'life', name: 'Personal', desc: 'Personal OS', type: 'persona' }
                                     ];
                                     const signedInWithGoogle = user.providerData.some((provider) => provider.providerId === 'google.com');
 
-                                    // Seed entities and settings in parallel
                                     await Promise.all(initialEntities.map(async (entity) => {
                                         const slug = await generateUniqueEntitySlug(user.uid, entity.name, entity.id);
                                         await Promise.all([
@@ -143,14 +151,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                                                 type: entity.type,
                                                 description: entity.desc,
                                                 createdAt: new Date()
-                                            }),
+                                            }, { merge: true }),
                                             setDoc(doc(db, `users/${user.uid}/entities/${entity.id}/settings/general`), {
                                                 theme: 'dark'
-                                            }),
+                                            }, { merge: true }),
                                             setDoc(doc(db, `users/${user.uid}/entities/${entity.id}/integrations/_init`), {
                                                 encrypted: false,
                                                 updatedAt: new Date()
-                                            })
+                                            }, { merge: true })
                                         ]);
                                         await claimEntitySlug(user.uid, entity.id, slug);
                                         await provisionEntityMold(db, user.uid, entity.id);
@@ -165,16 +173,36 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                                         });
                                     }
                                 } else {
-                                    // If user already exists, update last login...
-                                    await updateDoc(userDocRef, {
-                                        lastLogin: new Date()
-                                    });
-
-                                    // ...and migrate ALL their entities to the latest platform mold
+                                    // Limpiar automáticamente cualquier "Mi Primera Empresa" auto-sembrada sin suscripción ni personalización
                                     try {
                                         const entitiesSnap = await getDocs(collection(db, `users/${user.uid}/entities`));
+                                        const autoSeededCompanies = entitiesSnap.docs.filter((d) => {
+                                            const data = d.data();
+                                            return (
+                                                data.name === 'Mi Primera Empresa' &&
+                                                data.type === 'empresa' &&
+                                                data.description === 'Business OS' &&
+                                                !data.logoUrl
+                                            );
+                                        });
+
+                                        const removedIds = new Set<string>();
+                                        for (const companyDoc of autoSeededCompanies) {
+                                            const subSnap = await getDoc(
+                                                doc(db, `users/${user.uid}/entities/${companyDoc.id}/subscriptions/current`)
+                                            ).catch(() => null);
+                                            if (subSnap?.exists()) continue; // Nunca borrar si tiene suscripción
+                                            const slug = companyDoc.data().slug;
+                                            if (slug) {
+                                                await releaseEntitySlug(user.uid, slug).catch(() => {});
+                                            }
+                                            await deleteDoc(companyDoc.ref).catch(() => {});
+                                            removedIds.add(companyDoc.id);
+                                        }
+
+                                        const remainingDocs = entitiesSnap.docs.filter((d) => !removedIds.has(d.id));
                                         const realEntities = filterRealEntities(
-                                            entitiesSnap.docs.map((entityDoc) => ({
+                                            remainingDocs.map((entityDoc) => ({
                                                 id: entityDoc.id,
                                                 name: entityDoc.data().name,
                                                 slug: entityDoc.data().slug,
@@ -199,6 +227,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
                             await Promise.race([initPromise, timeoutPromise]);
                         } catch (error) {
                             console.warn("Firestore user sync/provisioning handled (non-blocking):", error);
+                        } finally {
+                            initInFlightUids.delete(user.uid);
                         }
                     })();
                 } else {

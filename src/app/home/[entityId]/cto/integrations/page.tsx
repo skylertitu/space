@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
-import { Search, Zap, ArrowRight, Settings2, ExternalLink, ChevronLeft } from 'lucide-react';
+import { Search, Zap, ArrowRight, Settings2, ExternalLink, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { getWhatsAppIntegrationHealth } from '@/lib/omnichannel/whatsappIntegrationStatus';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,6 +40,31 @@ export default function IntegrationsPage() {
     const [gmailBootstrapPending, setGmailBootstrapPending] = useState(false);
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [activeIntegration, setActiveIntegration] = useState<Integration | null>(null);
+    const [availabilityMap, setAvailabilityMap] = useState<Record<string, { available: boolean; reason?: string }>>({
+        whatsapp: { available: true },
+        telegram: { available: true },
+        stripe: { available: true },
+        lucy: { available: true },
+        messenger: { available: false, reason: 'Verificando disponibilidad…' },
+        instagram: { available: false, reason: 'Verificando disponibilidad…' },
+        gmail: { available: false, reason: 'Verificando disponibilidad…' },
+        x_twitter: { available: false, reason: 'Integración oficial con X en preparación.' },
+    });
+
+    useEffect(() => {
+        let cancelled = false;
+        fetch('/api/integrations/availability')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((data) => {
+                if (!cancelled && data?.availability) {
+                    setAvailabilityMap(data.availability);
+                }
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     useEffect(() => {
         if (!currentUser || !firestoreId) return;
@@ -116,6 +141,16 @@ export default function IntegrationsPage() {
     });
 
     const handleConnect = async (integration: Integration) => {
+        const entry = availabilityMap[integration.id];
+        const connected = isIntegrationConnected(
+            integration.id,
+            connectedIntegrations[integration.id],
+            integration.id === 'whatsapp' ? whatsappHealth : undefined
+        );
+        if (entry && !entry.available && !connected) {
+            toast.info(entry.reason || `${integration.name} estará disponible cuando termine su configuración.`);
+            return;
+        }
         if (!['whatsapp', 'messenger', 'instagram', 'telegram', 'x_twitter', 'gmail', 'lucy', 'stripe'].includes(integration.id)) {
             toast.info(`${integration.name}: Esta integración estará disponible próximamente en elizmey.`);
             return;
@@ -187,33 +222,39 @@ export default function IntegrationsPage() {
                 ) : (
                     <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 w-full">
                         <AnimatePresence mode="popLayout">
-                            {filteredIntegrations.map((integration) => (
-                                <IntegrationCard
-                                    key={integration.id}
-                                    integration={integration}
-                                    activeEntity={firestoreId}
-                                    routeSegment={routeSegment}
-                                    isConnected={isIntegrationConnected(
-                                        integration.id,
-                                        connectedIntegrations[integration.id],
-                                        integration.id === 'whatsapp' ? whatsappHealth : undefined
-                                    )}
-                                    integrationData={connectedIntegrations[integration.id]}
-                                    whatsappHealth={integration.id === 'whatsapp' ? whatsappHealth : undefined}
-                                    whatsappNumberCount={integration.id === 'whatsapp' ? whatsappNumberCount : undefined}
-                                    gmailConnectionState={integration.id === 'gmail' ? gmailConnectionState : undefined}
-                                    googleLoginEmail={integration.id === 'gmail' ? googleLoginEmail : undefined}
-                                    gmailBootstrapPending={integration.id === 'gmail' ? gmailBootstrapPending : false}
-                                    gmailAccountCount={
-                                        integration.id === 'gmail'
-                                            ? connectedIntegrations.gmail?.accountCount ??
-                                              connectedIntegrations.gmail?.accounts?.length ??
-                                              0
-                                            : 0
-                                    }
-                                    onConnect={() => handleConnect(integration)}
-                                />
-                            ))}
+                            {filteredIntegrations.map((integration) => {
+                                const avail = availabilityMap[integration.id];
+                                const isAvailable = avail ? avail.available : true;
+                                return (
+                                    <IntegrationCard
+                                        key={integration.id}
+                                        integration={integration}
+                                        activeEntity={firestoreId}
+                                        routeSegment={routeSegment}
+                                        isAvailable={isAvailable}
+                                        unavailableReason={avail?.reason}
+                                        isConnected={isIntegrationConnected(
+                                            integration.id,
+                                            connectedIntegrations[integration.id],
+                                            integration.id === 'whatsapp' ? whatsappHealth : undefined
+                                        )}
+                                        integrationData={connectedIntegrations[integration.id]}
+                                        whatsappHealth={integration.id === 'whatsapp' ? whatsappHealth : undefined}
+                                        whatsappNumberCount={integration.id === 'whatsapp' ? whatsappNumberCount : undefined}
+                                        gmailConnectionState={integration.id === 'gmail' ? gmailConnectionState : undefined}
+                                        googleLoginEmail={integration.id === 'gmail' ? googleLoginEmail : undefined}
+                                        gmailBootstrapPending={integration.id === 'gmail' ? gmailBootstrapPending : false}
+                                        gmailAccountCount={
+                                            integration.id === 'gmail'
+                                                ? connectedIntegrations.gmail?.accountCount ??
+                                                  connectedIntegrations.gmail?.accounts?.length ??
+                                                  0
+                                                : 0
+                                        }
+                                        onConnect={() => handleConnect(integration)}
+                                    />
+                                );
+                            })}
                         </AnimatePresence>
                     </div>
                 )}
@@ -337,6 +378,8 @@ function IntegrationCard({
     integration,
     activeEntity,
     routeSegment,
+    isAvailable = true,
+    unavailableReason,
     isConnected,
     integrationData,
     whatsappHealth,
@@ -350,6 +393,8 @@ function IntegrationCard({
     integration: Integration;
     activeEntity: string;
     routeSegment: string;
+    isAvailable?: boolean;
+    unavailableReason?: string;
     isConnected: boolean;
     integrationData?: any;
     whatsappHealth?: ReturnType<typeof getWhatsAppIntegrationHealth>;
@@ -360,18 +405,21 @@ function IntegrationCard({
     gmailAccountCount?: number;
     onConnect: () => void;
 }) {
-    const gmailPending = integration.id === 'gmail' && gmailConnectionState === 'pending_authorization';
-    const statusLabel = getIntegrationStatusLabel(
-        integration.id,
-        integrationData,
-        whatsappHealth,
-        gmailConnectionState,
-        gmailBootstrapPending
-    );
+    const isLocked = !isAvailable && !isConnected;
+    const gmailPending = !isLocked && integration.id === 'gmail' && gmailConnectionState === 'pending_authorization';
+    const statusLabel = isLocked
+        ? 'No disponible'
+        : getIntegrationStatusLabel(
+              integration.id,
+              integrationData,
+              whatsappHealth,
+              gmailConnectionState,
+              gmailBootstrapPending
+          );
     const statusReady = integration.id === 'whatsapp' && whatsappHealth?.canSend;
     const statusPartial = integration.id === 'whatsapp' && whatsappHealth?.level === 'partial';
 
-    const accentColor = integration.color;
+    const accentColor = isLocked ? '#525252' : integration.color;
 
     return (
         <motion.article
@@ -380,71 +428,86 @@ function IntegrationCard({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.98 }}
             transition={{ duration: 0.25 }}
-            className={`group relative flex h-full min-h-[280px] w-full flex-col overflow-hidden rounded-[28px] border bg-[#0a0a0a]/80 p-6 transition-all duration-300 hover:bg-[#0d0d0d] ${
-                statusReady
-                    ? 'border-emerald-500/25'
-                    : statusPartial || gmailPending
-                      ? 'border-amber-500/25'
-                      : isConnected
-                        ? 'border-white/12'
-                        : 'border-white/6 hover:border-white/12'
+            title={isLocked ? unavailableReason : undefined}
+            className={`group relative flex h-full min-h-[280px] w-full flex-col overflow-hidden rounded-[28px] border p-6 transition-all duration-300 ${
+                isLocked
+                    ? 'border-white/[0.04] bg-[#080808]/60 grayscale opacity-55'
+                    : `bg-[#0a0a0a]/80 hover:bg-[#0d0d0d] ${
+                          statusReady
+                              ? 'border-emerald-500/25'
+                              : statusPartial || gmailPending
+                                ? 'border-amber-500/25'
+                                : isConnected
+                                  ? 'border-white/12'
+                                  : 'border-white/6 hover:border-white/12'
+                      }`
             }`}
             style={{
-                boxShadow: isConnected || statusReady ? `0 0 0 1px ${accentColor}10` : undefined,
+                boxShadow: !isLocked && (isConnected || statusReady) ? `0 0 0 1px ${accentColor}10` : undefined,
             }}
         >
             {/* Accent line */}
-            <div
-                className="absolute inset-x-0 top-0 h-px opacity-60"
-                style={{ background: `linear-gradient(90deg, transparent, ${accentColor}55, transparent)` }}
-            />
+            {!isLocked && (
+                <div
+                    className="absolute inset-x-0 top-0 h-px opacity-60"
+                    style={{ background: `linear-gradient(90deg, transparent, ${accentColor}55, transparent)` }}
+                />
+            )}
 
             <div className="mb-4 flex items-start justify-between gap-3">
-                <div className="shrink-0 transition-transform duration-300 group-hover:scale-105">
+                <div className={`shrink-0 transition-transform duration-300 ${isLocked ? 'opacity-60' : 'group-hover:scale-105'}`}>
                     {integration.icon}
                 </div>
 
                 <div className="flex flex-col items-end gap-1.5">
                     <span
                         className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[8px] font-black uppercase tracking-wider ${
-                            statusReady
-                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
-                                : statusPartial || gmailPending
-                                  ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
-                                  : isConnected
-                                    ? 'border-blue-500/30 bg-blue-500/10 text-blue-400'
-                                    : 'border-white/8 bg-white/[0.03] text-white/35'
+                            isLocked
+                                ? 'border-white/10 bg-white/[0.03] text-white/40'
+                                : statusReady
+                                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400'
+                                  : statusPartial || gmailPending
+                                    ? 'border-amber-500/30 bg-amber-500/10 text-amber-400'
+                                    : isConnected
+                                      ? 'border-blue-500/30 bg-blue-500/10 text-blue-400'
+                                      : 'border-white/8 bg-white/[0.03] text-white/35'
                         }`}
                     >
-                        <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                                statusReady
-                                    ? 'bg-emerald-400'
-                                    : statusPartial || gmailPending
-                                      ? `bg-amber-400${gmailBootstrapPending ? ' animate-pulse' : ''}`
-                                      : isConnected
-                                        ? 'bg-blue-400'
-                                        : 'bg-white/25'
-                            }`}
-                        />
+                        {isLocked ? (
+                            <Lock className="h-2.5 w-2.5 text-white/40" />
+                        ) : (
+                            <span
+                                className={`h-1.5 w-1.5 rounded-full ${
+                                    statusReady
+                                        ? 'bg-emerald-400'
+                                        : statusPartial || gmailPending
+                                          ? `bg-amber-400${gmailBootstrapPending ? ' animate-pulse' : ''}`
+                                          : isConnected
+                                            ? 'bg-blue-400'
+                                            : 'bg-white/25'
+                                }`}
+                            />
+                        )}
                         {statusLabel}
                     </span>
                     <span className="text-[9px] uppercase tracking-widest text-white/25">{integration.category}</span>
                 </div>
             </div>
 
-            <h3 className="mb-1.5 text-lg font-medium text-white md:text-xl">{integration.name}</h3>
+            <h3 className={`mb-1.5 text-lg font-medium md:text-xl ${isLocked ? 'text-white/60' : 'text-white'}`}>{integration.name}</h3>
             <p className="mb-4 flex-grow text-[13px] leading-relaxed text-white/40">
-                {gmailPending
-                    ? `Cuenta Google detectada${googleLoginEmail ? ` (${googleLoginEmail})` : ''}. Falta autorizar Gmail para enviar correos.`
-                    : integration.id === 'whatsapp' && whatsappHealth && isConnected
-                      ? whatsappHealth.label
-                      : integration.description}
+                {isLocked
+                    ? unavailableReason || integration.description
+                    : gmailPending
+                      ? `Cuenta Google detectada${googleLoginEmail ? ` (${googleLoginEmail})` : ''}. Falta autorizar Gmail para enviar correos.`
+                      : integration.id === 'whatsapp' && whatsappHealth && isConnected
+                        ? whatsappHealth.label
+                        : integration.description}
             </p>
 
             {/* Meta chips */}
             <div className="mb-4 flex min-h-[24px] flex-wrap gap-1.5">
-                {integration.id === 'gmail' && (gmailAccountCount ?? 0) > 0 && (
+                {!isLocked && integration.id === 'gmail' && (gmailAccountCount ?? 0) > 0 && (
                     <span className="rounded-full border border-blue-500/20 bg-blue-500/8 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-blue-400/90">
                         {gmailAccountCount} {gmailAccountCount === 1 ? 'cuenta' : 'cuentas'}
                     </span>
@@ -464,7 +527,7 @@ function IntegrationCard({
                         {whatsappHealth.phoneNumberId}
                     </span>
                 )}
-                {integration.popular && !isConnected && !gmailPending && (
+                {!isLocked && integration.popular && !isConnected && !gmailPending && (
                     <span className="rounded-full border border-white/10 bg-white px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-black">
                         Popular
                     </span>
@@ -493,16 +556,24 @@ function IntegrationCard({
 
             <button
                 type="button"
+                disabled={isLocked}
                 onClick={onConnect}
                 className={`mt-auto flex h-12 w-full items-center justify-center gap-2 rounded-xl text-[10px] font-bold uppercase tracking-[0.15em] transition-all ${
-                    isConnected
-                        ? 'border border-white/10 text-white/70 hover:border-white/20 hover:bg-white/5'
-                        : gmailPending
-                          ? 'border border-amber-500/25 bg-amber-500/12 text-amber-300 hover:bg-amber-500/20'
-                          : 'bg-white text-black hover:bg-white/90'
+                    isLocked
+                        ? 'border border-white/[0.06] bg-white/[0.03] text-white/35 cursor-not-allowed'
+                        : isConnected
+                          ? 'border border-white/10 text-white/70 hover:border-white/20 hover:bg-white/5'
+                          : gmailPending
+                            ? 'border border-amber-500/25 bg-amber-500/12 text-amber-300 hover:bg-amber-500/20'
+                            : 'bg-white text-black hover:bg-white/90'
                 }`}
             >
-                {isConnected ? (
+                {isLocked ? (
+                    <>
+                        <Lock className="h-3.5 w-3.5" />
+                        No disponible aún
+                    </>
+                ) : isConnected ? (
                     <>
                         <Settings2 className="h-3.5 w-3.5" />
                         Ajustes

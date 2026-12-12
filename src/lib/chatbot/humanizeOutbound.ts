@@ -3,7 +3,8 @@
  * Never chooses the next node — only rephrases an already-approved message.
  */
 import crypto from 'crypto';
-import axios from 'axios';
+import { callLucyText } from '@/lib/lucy/client';
+import { getEnvLucyConfig, type LucyConfig } from '@/lib/lucy/config';
 
 export type HumanizeTone = 'warm' | 'formal' | 'cercano';
 
@@ -16,8 +17,7 @@ export type HumanizeOutboundParams = {
     lastUserText?: string | null;
     recentTurns?: Array<{ sender?: string; text?: string }>;
     timeoutMs?: number;
-    geminiApiKey?: string | null;
-    openaiApiKey?: string | null;
+    lucyConfig?: LucyConfig | null;
 };
 
 const DEFAULT_TIMEOUT_MS = 1800;
@@ -78,54 +78,6 @@ MENSAJE APROBADO:
 ${params.approvedText}`;
 }
 
-async function callGemini(prompt: string, apiKey: string, timeoutMs: number): Promise<string> {
-    const models = [
-        'gemini-2.0-flash',
-        'gemini-2.0-flash-001',
-        'gemini-2.5-flash',
-        'gemini-1.5-flash',
-        'gemini-1.5-flash-latest',
-        'gemini-flash-latest',
-    ];
-    const versions = ['v1beta', 'v1'] as const;
-    let lastErr: any = null;
-
-    for (const version of versions) {
-        for (const model of models) {
-            const url = `https://generativelanguage.googleapis.com/${version}/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-            try {
-                const res = await axios.post(
-                    url,
-                    {
-                        // Gemini accepts parts-only contents; including role can 400 on some models.
-                        contents: [{ parts: [{ text: prompt }] }],
-                        generationConfig: {
-                            temperature: 0.4,
-                            maxOutputTokens: 512,
-                        },
-                    },
-                    { timeout: timeoutMs }
-                );
-                const text =
-                    res.data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text).join('') ||
-                    res.data?.candidates?.[0]?.content?.parts?.[0]?.text ||
-                    '';
-                if (String(text).trim()) {
-                    console.log(`[humanizeOutbound] model=${model} (${version})`);
-                    return String(text).trim();
-                }
-            } catch (err: any) {
-                lastErr = err;
-                const status = err?.response?.status;
-                const msg = err?.response?.data?.error?.message || err?.message;
-                console.warn(`[humanizeOutbound] ${version}/${model} failed (${status || 'err'}): ${String(msg).slice(0, 120)}`);
-            }
-        }
-    }
-
-    throw lastErr || new Error('All Gemini models failed');
-}
-
 function sanitizeResult(original: string, candidate: string): string | null {
     const cleaned = candidate
         .replace(/^["'«»]+|["'«»]+$/g, '')
@@ -140,49 +92,8 @@ function sanitizeResult(original: string, candidate: string): string | null {
     return cleaned;
 }
 
-async function callOpenAI(prompt: string, apiKey: string, timeoutMs: number): Promise<string> {
-    const res = await axios.post(
-        'https://api.openai.com/v1/chat/completions',
-        {
-            model: 'gpt-4o-mini',
-            temperature: 0.4,
-            max_tokens: 400,
-            messages: [
-                {
-                    role: 'system',
-                    content:
-                        'Eres un reescritor de tono. Devuelve SOLO el texto reformulado. No inventes contenido ni tomas decisiones de flujo.',
-                },
-                { role: 'user', content: prompt },
-            ],
-        },
-        {
-            headers: {
-                Authorization: `Bearer ${apiKey}`,
-                'Content-Type': 'application/json',
-            },
-            timeout: timeoutMs,
-        }
-    );
-    return String(res.data?.choices?.[0]?.message?.content || '').trim();
-}
-
-function resolveGeminiKey(override?: string | null): string | undefined {
-    const fromEnv = (process.env.GEMINI_API_KEY || process.env.GEMINI_API_KEYS || '')
-        .split(',')
-        .map((k) => k.trim())
-        .find((k) => k.length > 0);
-    const key = (override || fromEnv || '').trim();
-    return key || undefined;
-}
-
-function resolveOpenAIKey(override?: string | null): string | undefined {
-    const key = (override || process.env.OPENAI_API_KEY || '').trim();
-    return key || undefined;
-}
-
 /**
- * Returns a humanized version of approvedText, or the original on any failure/timeout.
+ * Returns a humanized version of approvedText via Lucy IA, or the original on any failure/timeout.
  */
 export async function humanizeOutboundText(params: HumanizeOutboundParams): Promise<string> {
     const approved = String(params.approvedText || '').trim();
@@ -192,11 +103,9 @@ export async function humanizeOutboundText(params: HumanizeOutboundParams): Prom
     const hit = cache.get(key);
     if (hit) return hit;
 
-    const geminiKey = resolveGeminiKey(params.geminiApiKey);
-    const openaiKey = resolveOpenAIKey(params.openaiApiKey);
-
-    if (!geminiKey && !openaiKey) {
-        console.warn('[humanizeOutbound] Missing GEMINI_API_KEY/OPENAI_API_KEY — using original text');
+    const lucyConfig = params.lucyConfig || getEnvLucyConfig();
+    if (!lucyConfig) {
+        console.warn('[humanizeOutbound] Lucy IA no configurada — usando texto original');
         return params.approvedText;
     }
 
@@ -204,35 +113,27 @@ export async function humanizeOutboundText(params: HumanizeOutboundParams): Prom
     const prompt = buildPrompt(params);
 
     try {
-        let raw = '';
-        if (geminiKey) {
-            try {
-                raw = await callGemini(prompt, geminiKey, timeoutMs);
-            } catch (geminiErr: any) {
-                console.warn(
-                    `[humanizeOutbound] Gemini failed, trying OpenAI if available: ${geminiErr?.response?.status || geminiErr?.message || geminiErr}`
-                );
-            }
-        }
-        if (!raw && openaiKey) {
-            raw = await callOpenAI(prompt, openaiKey, timeoutMs);
-            console.log('[humanizeOutbound] model=openai/gpt-4o-mini');
-        }
+        const raw = await callLucyText(prompt, lucyConfig, {
+            systemPrompt: 'Eres Lucy, reescritora de tono para mensajes de WhatsApp en elizmey. Devuelve solo el texto final.',
+            timeoutMs,
+            temperature: 0.45,
+            maxTokens: 320,
+        });
 
         const safe = sanitizeResult(approved, raw);
         if (!safe) {
-            console.warn('[humanizeOutbound] Rejected or empty model output — fallback to original');
+            console.warn('[humanizeOutbound] Salida vacía de Lucy IA — usando texto original');
             return params.approvedText;
         }
         console.log(
-            `[humanizeOutbound] ok bot=${params.botId || '-'} node=${params.nodeId || '-'} ` +
+            `[humanizeOutbound] lucy ok bot=${params.botId || '-'} node=${params.nodeId || '-'} ` +
                 `orig=${approved.slice(0, 40)}… → ${safe.slice(0, 40)}…`
         );
         remember(key, safe);
         return safe;
     } catch (err: any) {
         console.warn(
-            `[humanizeOutbound] fallback to original: ${err?.code || err?.message || err}`
+            `[humanizeOutbound] Lucy fallback a texto original: ${err?.code || err?.message || err}`
         );
         return params.approvedText;
     }

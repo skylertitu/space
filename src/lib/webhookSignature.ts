@@ -6,13 +6,19 @@ import { OAuth2Client } from 'google-auth-library';
  * Verificación de firma de webhooks de proveedores (Meta, X, Pub/Sub de Gmail, Telegram).
  *
  * WEBHOOK_SIGNATURE_MODE:
- *   'log'     (por defecto) → verifica y registra el resultado, pero NO bloquea. Para desplegar con seguridad.
- *   'enforce' → rechaza (401) lo que no traiga firma válida.
- * Secuencia recomendada: desplegar en 'log', revisar en los logs de Vercel que aparezca
- * "[webhook-sig] ok", y entonces poner WEBHOOK_SIGNATURE_MODE=enforce.
+ *   'enforce' (por defecto en producción) → rechaza (401) todo lo que no traiga firma válida.
+ *   'log'     (por defecto en desarrollo local) → verifica y registra el resultado sin bloquear.
  */
 export function isEnforcing(): boolean {
-    return (process.env.WEBHOOK_SIGNATURE_MODE || 'log').trim().toLowerCase() === 'enforce';
+    const explicit = (process.env.WEBHOOK_SIGNATURE_MODE || '').trim().toLowerCase();
+    if (explicit === 'enforce') return true;
+    if (explicit === 'log') {
+        if (process.env.NODE_ENV === 'production') {
+            console.warn('[webhook-sig] ADVERTENCIA: WEBHOOK_SIGNATURE_MODE=log está activo en producción.');
+        }
+        return false;
+    }
+    return process.env.NODE_ENV === 'production';
 }
 
 function safeEqual(a: string, b: string): boolean {

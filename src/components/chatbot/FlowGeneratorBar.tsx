@@ -50,7 +50,7 @@ export default function FlowGeneratorBar({
     const [mounted, setMounted] = useState(false);
     const [script, setScript] = useState('');
     const [isGenerating, setIsGenerating] = useState(false);
-    const [geminiConnected, setGeminiConnected] = useState<boolean | null>(null);
+    const [lucyConnected, setLucyConnected] = useState<boolean | null>(null);
     const [isListening, setIsListening] = useState(false);
     const [speechSupported, setSpeechSupported] = useState(true);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -64,10 +64,26 @@ export default function FlowGeneratorBar({
     useEffect(() => {
         if (!mounted || !userId || !entityId) return;
 
-        const configRef = doc(db, `users/${userId}/entities/${entityId}/integrations/gemini`);
-        const unsub = onSnapshot(configRef, (snap) => {
-            setGeminiConnected(snap.exists() && snap.data()?.status === 'Connected');
-        });
+        let envConfigured = false;
+        fetch(`/api/lucy/status?userId=${encodeURIComponent(userId)}&entityId=${encodeURIComponent(entityId)}`)
+            .then((r) => r.json())
+            .then((d) => {
+                envConfigured = Boolean(d?.configured);
+                if (envConfigured) setLucyConnected(true);
+            })
+            .catch(() => {});
+
+        const configRef = doc(db, `users/${userId}/entities/${entityId}/integrations/lucy`);
+        const unsub = onSnapshot(
+            configRef,
+            (snap) => {
+                const connectedInTenant = snap.exists() && snap.data()?.status === 'Connected';
+                setLucyConnected(connectedInTenant || envConfigured);
+            },
+            () => {
+                setLucyConnected(envConfigured);
+            }
+        );
 
         return () => unsub();
     }, [mounted, userId, entityId]);
@@ -158,7 +174,7 @@ export default function FlowGeneratorBar({
         script.trim().length >= 8 &&
         !isGenerating &&
         !disabled &&
-        geminiConnected !== false;
+        lucyConnected !== false;
 
     const handleGenerate = useCallback(async () => {
         const text = script.trim();
@@ -167,8 +183,8 @@ export default function FlowGeneratorBar({
             return;
         }
 
-        if (geminiConnected === false) {
-            toast.error('Conecta Gemini en Integraciones para usar el creador de flujos.');
+        if (lucyConnected === false) {
+            toast.error('Conecta Lucy IA en Integraciones para usar el creador de flujos.');
             return;
         }
 
@@ -204,8 +220,8 @@ export default function FlowGeneratorBar({
             const data = await res.json();
 
             if (!res.ok) {
-                if (data.code === 'GEMINI_NOT_CONNECTED') {
-                    toast.error('Conecta Gemini en Integraciones → Gemini.', { id: toastId });
+                if (data.code === 'LUCY_NOT_CONNECTED' || data.code === 'GEMINI_NOT_CONNECTED') {
+                    toast.error('Conecta Lucy IA en Integraciones → Lucy IA.', { id: toastId });
                 } else {
                     toast.error(data.error || 'No se pudo generar el flujo.', { id: toastId });
                 }
@@ -229,7 +245,7 @@ export default function FlowGeneratorBar({
         }
     }, [
         script,
-        geminiConnected,
+        lucyConnected,
         userId,
         entityId,
         onFlowGenerated,
@@ -324,12 +340,12 @@ export default function FlowGeneratorBar({
                                 )}
                             </button>
                         )}
-                        {geminiConnected === false && (
+                        {lucyConnected === false && (
                             <span className="ml-2 text-[10px] text-amber-500/90 truncate">
-                                Gemini no conectado
+                                Lucy IA no conectada
                             </span>
                         )}
-                        {!selectedNode && geminiConnected !== false && (
+                        {!selectedNode && lucyConnected !== false && (
                             <span className="ml-2 text-[10px] text-zinc-600 truncate hidden sm:inline">
                                 Sin selección → flujo completo
                             </span>

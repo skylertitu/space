@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, AlertCircle, CheckCircle2, ChevronLeft, Settings, Copy, ShieldCheck, QrCode, Lock, Circle, Phone, Plus, Trash2, Pencil, Loader2, ChevronDown } from 'lucide-react';
+import { X, AlertCircle, CheckCircle2, ChevronLeft, Settings, Copy, ShieldCheck, QrCode, Lock, Circle, Phone, Plus, Trash2, Pencil, Loader2, ChevronDown, Zap, ArrowRight, ExternalLink } from 'lucide-react';
 import { toast } from 'sonner';
 import { Integration } from '../../config';
 import { useAuth } from '@/contexts/AuthContext';
@@ -319,22 +319,58 @@ export function WhatsAppCloudAPIModal({ isOpen, onClose, activeIntegration }: Pr
     };
 
     const handleConnectFacebook = async () => {
-        const facebookAppId = process.env.NEXT_PUBLIC_META_APP_ID;
-        if (!facebookAppId) {
-            toast.error("Error: NEXT_PUBLIC_META_APP_ID no está configurado en las variables de entorno.");
-            toast.error("Error: NEXT_PUBLIC_META_APP_ID no configurado en Vercel.");
-            return;
-        }
-
         if (devMode) {
             setStep(4);
             return;
         }
 
+        // Meta bloquea estrictamente FB.login() en páginas HTTP (como http://localhost:3000).
+        // En local abrimos directamente el formulario de conexión por Token + Número, que funciona 100% sin HTTPS.
+        if (typeof window !== 'undefined' && window.location.protocol !== 'https:') {
+            toast.dismiss('meta-auth');
+            toast.info('En localhost (HTTP) usa la conexión directa con Token.', {
+                description: 'Pega tu Access Token de Meta y pulsa "Buscar números de esta cuenta" para conectar al instante.',
+                duration: 6000,
+            });
+            setConnectionMode('manual');
+            setStep(1);
+            return;
+        }
+
+        const facebookAppId = (process.env.NEXT_PUBLIC_META_APP_ID || '').trim();
+        if (!facebookAppId || facebookAppId.startsWith('your_')) {
+            toast.dismiss('meta-auth');
+            toast.info('Usa la conexión directa con Token de Meta.', {
+                description: 'NEXT_PUBLIC_META_APP_ID aún no está configurado en el servidor.',
+                duration: 5000,
+            });
+            setConnectionMode('manual');
+            setStep(1);
+            return;
+        }
+
         const FB = (window as any).FB;
         if (!FB) {
-            toast.error("El SDK de Meta no está listo. Verifica tu AdBlocker o recarga la página.");
+            toast.dismiss('meta-auth');
+            toast.error('El SDK de Meta no está listo. Usa la conexión directa con Token.');
+            setConnectionMode('manual');
+            setStep(1);
             return;
+        }
+
+        // Garantizar que FB.init() se haya ejecutado antes de FB.login()
+        if (!(window as any).FB_READY) {
+            try {
+                FB.init({
+                    appId: facebookAppId,
+                    cookie: true,
+                    xfbml: true,
+                    version: 'v21.0',
+                });
+                (window as any).FB_READY = true;
+            } catch (initErr) {
+                console.warn('[Meta SDK] Error en FB.init bajo demanda:', initErr);
+            }
         }
 
         toast.loading("Abriendo Meta Auth Portal...", { id: "meta-auth" });
@@ -873,213 +909,351 @@ export function WhatsAppCloudAPIModal({ isOpen, onClose, activeIntegration }: Pr
                                             </>
                                         ) : (
                                             <>
-                                                <div className="mb-6 md:mb-10">
-                                                    <h3 className="text-2xl md:text-3xl font-extralight text-white tracking-tighter mb-2">Conectar Canal</h3>
-                                                    <div className="flex items-center gap-3 md:gap-4">
-                                                        <div className="h-[1px] w-8 md:w-12 bg-primary/50" />
-                                                        <p className="text-[9px] md:text-[10px] text-white/20 uppercase tracking-[0.4em] font-bold">Autonomous Protocol 01</p>
-                                                    </div>
+                                                <div className="mb-6">
+                                                    <h3 className="text-2xl md:text-3xl font-light text-white tracking-tight mb-1.5">
+                                                        Conectar WhatsApp
+                                                    </h3>
+                                                    <p className="text-xs text-white/50 font-light leading-relaxed">
+                                                        Elige cómo deseas vincular tu número de WhatsApp en elizmey.
+                                                    </p>
                                                 </div>
 
-                                                <div className="space-y-3 md:space-y-4 flex-1">
+                                                <div className="space-y-3 flex-1">
+                                                    {/* Opción 1: Cuenta WhatsApp Business existente */}
                                                     <button
-                                                        onClick={() => setAccountAction('new')}
-                                                        className={`w-full text-left p-4 md:p-6 rounded-[20px] md:rounded-[24px] border transition-all duration-500 flex items-center gap-4 md:gap-6 ${accountAction === 'new' ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20 shadow-[0_0_30px_rgba(37,99,235,0.05)]' : 'border-white/5 hover:border-white/10 bg-white/[0.02]'}`}
-                                                    >
-                                                        <div className={`w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center shrink-0 transition-all ${accountAction === 'new' ? 'bg-primary text-white' : 'bg-white/5 text-white/20'}`}>
-                                                            {accountAction === 'new' ? <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5 shadow-glow" /> : <Circle className="w-4 h-4 md:w-5 md:h-5" />}
-                                                        </div>
-                                                        <div>
-                                                            <p className="font-bold text-white text-[10px] md:text-[11px] mb-1 uppercase tracking-[0.2em]">Crea y conecta cuenta</p>
-                                                            <p className="text-[9px] md:text-[10px] text-white/30 font-light leading-relaxed">Nuevo despliegue en la infraestructura de Meta Business.</p>
-                                                        </div>
-                                                    </button>
-                                                    <button
+                                                        type="button"
                                                         onClick={() => setAccountAction('existing')}
-                                                        className={`w-full text-left p-4 md:p-6 rounded-[20px] md:rounded-[24px] border transition-all duration-500 flex items-center gap-4 md:gap-6 ${accountAction === 'existing' ? 'border-primary/50 bg-primary/5 ring-1 ring-primary/20 shadow-[0_0_30px_rgba(37,99,235,0.05)]' : 'border-white/5 hover:border-white/10 bg-white/[0.02]'}`}
+                                                        className={`w-full text-left p-4 md:p-5 rounded-2xl border transition-all duration-300 flex items-center gap-4 cursor-pointer ${
+                                                            accountAction === 'existing'
+                                                                ? 'border-blue-500/60 bg-blue-500/10 ring-1 ring-blue-500/25'
+                                                                : 'border-white/10 hover:border-white/20 bg-white/[0.02]'
+                                                        }`}
                                                     >
-                                                        <div className={`w-8 h-8 md:w-10 md:h-10 rounded-full flex items-center justify-center shrink-0 transition-all ${accountAction === 'existing' ? 'bg-primary text-white' : 'bg-white/5 text-white/20'}`}>
-                                                            {accountAction === 'existing' ? <CheckCircle2 className="w-4 h-4 md:w-5 md:h-5 shadow-glow" /> : <Circle className="w-4 h-4 md:w-5 md:h-5" />}
+                                                        <div
+                                                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                                                                accountAction === 'existing'
+                                                                    ? 'bg-blue-600 text-white'
+                                                                    : 'bg-white/5 text-white/30'
+                                                            }`}
+                                                        >
+                                                            {accountAction === 'existing' ? (
+                                                                <CheckCircle2 className="w-5 h-5" />
+                                                            ) : (
+                                                                <Circle className="w-5 h-5" />
+                                                            )}
                                                         </div>
-                                                        <div>
-                                                            <p className="font-bold text-white text-[10px] md:text-[11px] mb-1 uppercase tracking-[0.2em]">Vincular cuenta activa</p>
-                                                            <p className="text-[9px] md:text-[10px] text-white/30 font-light leading-relaxed">Migración o vinculación de WABA existente (Cualquier BSP).</p>
+                                                        <div className="min-w-0">
+                                                            <div className="flex items-center gap-2 mb-0.5">
+                                                                <p className="font-semibold text-white text-xs md:text-sm">
+                                                                    Conectar WhatsApp Business existente
+                                                                </p>
+                                                                <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 font-medium">
+                                                                    Recomendado
+                                                                </span>
+                                                            </div>
+                                                            <p className="text-[11px] text-white/45 font-light leading-relaxed">
+                                                                Vincula tu cuenta de Meta Business o app de WhatsApp Cloud API ya creada.
+                                                            </p>
+                                                        </div>
+                                                    </button>
+
+                                                    {/* Opción 2: Número nuevo o de prueba */}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setAccountAction('new')}
+                                                        className={`w-full text-left p-4 md:p-5 rounded-2xl border transition-all duration-300 flex items-center gap-4 cursor-pointer ${
+                                                            accountAction === 'new'
+                                                                ? 'border-blue-500/60 bg-blue-500/10 ring-1 ring-blue-500/25'
+                                                                : 'border-white/10 hover:border-white/20 bg-white/[0.02]'
+                                                        }`}
+                                                    >
+                                                        <div
+                                                            className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 transition-all ${
+                                                                accountAction === 'new'
+                                                                    ? 'bg-blue-600 text-white'
+                                                                    : 'bg-white/5 text-white/30'
+                                                            }`}
+                                                        >
+                                                            {accountAction === 'new' ? (
+                                                                <CheckCircle2 className="w-5 h-5" />
+                                                            ) : (
+                                                                <Circle className="w-5 h-5" />
+                                                            )}
+                                                        </div>
+                                                        <div className="min-w-0">
+                                                            <p className="font-semibold text-white text-xs md:text-sm mb-0.5">
+                                                                Conectar con un número nuevo o de prueba
+                                                            </p>
+                                                            <p className="text-[11px] text-white/45 font-light leading-relaxed">
+                                                                Guía paso a paso para usar un número nuevo, migrar uno actual o usar el número gratuito de Meta.
+                                                            </p>
                                                         </div>
                                                     </button>
                                                 </div>
 
-                                                <div className="flex flex-col gap-4 md:gap-6 mt-8 md:mt-12">
+                                                <div className="flex flex-wrap items-center justify-between gap-4 mt-7 pt-5 border-t border-white/10">
                                                     <button
+                                                        type="button"
                                                         onClick={() => {
                                                             setWizardPath(accountAction === 'new' ? 'new' : 'existing');
                                                             setStep(2);
                                                         }}
-                                                        className="bg-white/5 hover:bg-white/10 text-white px-8 md:px-10 h-11 md:h-12 rounded-full text-[9px] md:text-[10px] font-bold uppercase tracking-[0.3em] transition-all border border-white/10 backdrop-blur-md shadow-xl w-fit group"
+                                                        className="bg-white hover:bg-neutral-200 text-black px-7 h-11 rounded-full text-xs font-semibold transition-all shadow-lg flex items-center gap-2 cursor-pointer"
                                                     >
-                                                        <span className="flex items-center gap-3">
-                                                            Sincronizar <CheckCircle2 className="w-3 h-3 group-hover:scale-110 transition-transform" />
-                                                        </span>
+                                                        <span>Continuar</span>
+                                                        <ArrowRight className="w-3.5 h-3.5" />
                                                     </button>
 
-                                                    <div className="flex items-center gap-3 md:gap-4">
-                                                        <button onClick={handleConnectFacebook} className="text-[8px] md:text-[9px] text-white/40 font-bold uppercase tracking-[0.2em] hover:text-primary transition-colors">Direct OAuth Link</button>
-                                                        <span className="w-1 h-1 rounded-full bg-white/10" />
-                                                        <button className="text-[8px] md:text-[9px] text-white/40 font-bold uppercase tracking-[0.2em] hover:text-white transition-colors">Meta Dev Portal</button>
-                                                    </div>
+                                                    <a
+                                                        href="https://developers.facebook.com/apps/"
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="text-[11px] text-white/50 hover:text-white transition-colors inline-flex items-center gap-1.5"
+                                                    >
+                                                        <span>Abrir Meta Developers</span>
+                                                        <ExternalLink className="w-3 h-3" />
+                                                    </a>
                                                 </div>
                                             </>
                                         )}
                                     </motion.div>
                                 ) : (step === 2 && wizardPath === 'new') ? (
                                     <motion.div key="new-eligibility" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col text-left font-sans">
-                                        <div className="flex items-center gap-6 mb-12">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-primary shadow-glow" />
-                                                <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-white">Elegibilidad</span>
-                                            </div>
-                                            <div className="h-[1px] w-8 bg-white/10" />
-                                            <div className="flex items-center gap-3 opacity-30">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-white/20" />
-                                                <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-white/50">Privilegios</span>
-                                            </div>
+                                        <div className="flex items-center gap-3 mb-6 text-[11px] text-white/50">
+                                            <span className="text-blue-400 font-semibold">Paso 1 de 2</span>
+                                            <span>·</span>
+                                            <span>Tipo de número</span>
                                         </div>
 
-                                        <h3 className="text-3xl font-extralight text-white tracking-tighter mb-4">Verificación de Nodo</h3>
-                                        <p className="text-[11px] text-white/30 font-light mb-10 leading-relaxed max-w-md uppercase tracking-wider">Confirma la naturaleza del número de teléfono para asignar el protocolo de enrutamiento adecuado.</p>
+                                        <h3 className="text-2xl font-light text-white tracking-tight mb-2">
+                                            ¿Qué número vas a usar?
+                                        </h3>
+                                        <p className="text-xs text-white/45 font-light mb-6 leading-relaxed">
+                                            Selecciona el tipo de número para mostrarte las instrucciones exactas.
+                                        </p>
 
-                                        <div className="space-y-3 mb-10">
-                                            {['new', 'personal', 'none'].map((status) => (
+                                        <div className="space-y-3 mb-6">
+                                            {[
+                                                {
+                                                    id: 'new',
+                                                    title: 'Número nuevo (sin cuenta de WhatsApp)',
+                                                    desc: 'Ideal para WhatsApp Cloud API. Solo necesitas poder recibir un SMS o llamada de verificación.',
+                                                },
+                                                {
+                                                    id: 'personal',
+                                                    title: 'Número actual de WhatsApp / Business App',
+                                                    desc: 'Haz respaldo de tus chats y elimina la cuenta en la app móvil antes de registrarlo en la API oficial.',
+                                                },
+                                                {
+                                                    id: 'none',
+                                                    title: 'Usar número de prueba gratuito de Meta',
+                                                    desc: 'Meta incluye un número de prueba inmediato para enviar mensajes y probar tus chatbots hoy mismo.',
+                                                },
+                                            ].map((item) => (
                                                 <button
-                                                    key={status}
-                                                    onClick={() => setPhoneStatus(status as any)}
-                                                    className={`w-full text-left py-4 px-6 rounded-2xl border transition-all duration-300 flex items-center justify-between ${phoneStatus === status ? 'border-primary/50 bg-primary/10' : 'border-white/5 hover:border-white/10 bg-white/[0.02]'}`}
+                                                    key={item.id}
+                                                    type="button"
+                                                    onClick={() => setPhoneStatus(item.id as any)}
+                                                    className={`w-full text-left p-4 rounded-2xl border transition-all duration-200 flex items-start justify-between gap-3 cursor-pointer ${
+                                                        phoneStatus === item.id
+                                                            ? 'border-blue-500/60 bg-blue-500/10'
+                                                            : 'border-white/10 hover:border-white/20 bg-white/[0.02]'
+                                                    }`}
                                                 >
-                                                    <span className={`text-[11px] uppercase tracking-widest transition-all ${phoneStatus === status ? 'text-white font-bold' : 'text-white/40 font-light'}`}>
-                                                        {status === 'new' && 'NÚMERO VIRGEN (SIN REGISTRO)'}
-                                                        {status === 'personal' && 'CUENTA PERSONAL ACTIVA'}
-                                                        {status === 'none' && 'SOLICITAR NÚMERO VIRTUAL'}
-                                                    </span>
-                                                    {phoneStatus === status && <div className="w-1.5 h-1.5 rounded-full bg-primary shadow-glow" />}
+                                                    <div>
+                                                        <p className={`text-xs font-semibold ${phoneStatus === item.id ? 'text-white' : 'text-white/75'}`}>
+                                                            {item.title}
+                                                        </p>
+                                                        <p className="text-[11px] text-white/45 font-light mt-1 leading-relaxed">
+                                                            {item.desc}
+                                                        </p>
+                                                    </div>
+                                                    {phoneStatus === item.id && (
+                                                        <CheckCircle2 className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                                                    )}
                                                 </button>
                                             ))}
                                         </div>
 
-                                        <div className="flex items-center justify-between mt-auto">
+                                        <div className="flex items-center justify-between mt-auto pt-4 border-t border-white/10">
                                             <button
+                                                type="button"
                                                 onClick={() => setStep(3)}
                                                 disabled={!phoneStatus}
-                                                className="px-10 h-12 rounded-full text-[10px] font-bold uppercase tracking-[0.3em] bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-white shadow-xl disabled:opacity-20"
+                                                className="px-7 h-11 rounded-full text-xs font-semibold bg-white hover:bg-neutral-200 text-black transition-all disabled:opacity-30 cursor-pointer flex items-center gap-2"
                                             >
-                                                Protocolo 02
+                                                <span>Siguiente</span>
+                                                <ArrowRight className="w-3.5 h-3.5" />
                                             </button>
-                                            <button className="text-[9px] text-white/20 font-bold uppercase tracking-[0.3em] hover:text-white transition-colors">Omitir Verificación</button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setConnectionMode('manual');
+                                                    setStep(1);
+                                                }}
+                                                className="text-xs text-white/50 hover:text-white transition-colors cursor-pointer"
+                                            >
+                                                Ya tengo el Token →
+                                            </button>
                                         </div>
                                     </motion.div>
                                 ) : (step === 3 && wizardPath === 'new') ? (
                                     <motion.div key="new-meta" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col text-left font-sans">
-                                        <div className="flex items-center gap-6 mb-12">
-                                            <div className="flex items-center gap-3">
-                                                <CheckCircle2 className="w-4 h-4 text-primary" />
-                                                <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-white/50">Elegibilidad</span>
+                                        <div className="flex items-center gap-3 mb-6 text-[11px] text-white/50">
+                                            <span className="text-emerald-400 font-semibold">Paso 2 de 2</span>
+                                            <span>·</span>
+                                            <span>Obtener credenciales en Meta</span>
+                                        </div>
+
+                                        <h3 className="text-2xl font-light text-white tracking-tight mb-2">
+                                            Obtén tus datos en Meta Developers
+                                        </h3>
+                                        <p className="text-xs text-white/45 font-light mb-6 leading-relaxed">
+                                            Sigue estos 3 pasos rápidos y luego pega tu token para conectar automáticamente.
+                                        </p>
+
+                                        <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-5 mb-6 space-y-3.5">
+                                            <div className="flex items-start gap-3">
+                                                <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold flex items-center justify-center shrink-0">1</span>
+                                                <p className="text-xs text-white/75 leading-relaxed">
+                                                    Abre tu app en{' '}
+                                                    <a
+                                                        href="https://developers.facebook.com/apps/"
+                                                        target="_blank"
+                                                        rel="noreferrer"
+                                                        className="text-blue-400 hover:underline font-medium"
+                                                    >
+                                                        Meta for Developers
+                                                    </a>{' '}
+                                                    y entra a <strong>WhatsApp → Configuración de la API</strong>.
+                                                </p>
                                             </div>
-                                            <div className="h-[1px] w-8 bg-primary/30" />
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-1.5 h-1.5 rounded-full bg-primary shadow-glow" />
-                                                <span className="text-[10px] font-bold uppercase tracking-[0.4em] text-white">Privilegios</span>
+                                            <div className="flex items-start gap-3">
+                                                <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold flex items-center justify-center shrink-0">2</span>
+                                                <p className="text-xs text-white/75 leading-relaxed">
+                                                    {phoneStatus === 'none'
+                                                        ? 'Selecciona el número de prueba que Meta te asigna gratis y copia tu Token de acceso (EAA...) y WABA ID.'
+                                                        : 'En "Agregar número de teléfono", registra y verifica tu número por SMS, y copia tu Token de acceso (EAA...).'}
+                                                </p>
                                             </div>
-                                        </div>
-
-                                        <h3 className="text-3xl font-extralight text-white tracking-tighter mb-4">Meta Auth Portal</h3>
-                                        <p className="text-[11px] text-white/30 font-light mb-10 leading-relaxed uppercase tracking-wider">Sincronización de privilegios con Meta Business Manager.</p>
-
-                                        <div className="bg-white/[0.03] border border-white/5 rounded-[24px] p-8 mb-10 backdrop-blur-sm">
-                                            <div className="flex items-start gap-4">
-                                                <div className="p-2 bg-primary/10 rounded-lg"><ShieldCheck className="w-5 h-5 text-primary" /></div>
-                                                <div>
-                                                    <p className="text-[10px] text-white/80 font-bold mb-4 uppercase tracking-[0.2em] italic">Pre-requisitos de despliegue:</p>
-                                                    <ul className="text-[11px] text-white/40 space-y-3 font-light">
-                                                        <li className="flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-white/20" /> Identidad Legal de Empresa</li>
-                                                        <li className="flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-white/20" /> Dirección Fiscal Verificable</li>
-                                                        <li className="flex items-center gap-2"><div className="w-1 h-1 rounded-full bg-white/20" /> Perímetro de Negocio en Meta</li>
-                                                    </ul>
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex items-center gap-6">
-                                            <button onClick={handleConnectFacebook} className="px-8 h-12 rounded-full text-[10px] font-bold uppercase tracking-[0.3em] bg-primary hover:bg-primary/80 transition-all text-white shadow-[0_0_20px_rgba(37,99,235,0.3)]">Acceder a Meta</button>
-                                            <button onClick={() => { setConnectionMode('manual'); setStep(1); }} className="text-[9px] text-white/40 font-bold uppercase tracking-[0.3em] hover:text-white transition-colors">Conectar Manualmente</button>
-                                        </div>
-                                    </motion.div>
-                                ) : (step === 2 && wizardPath === 'existing') ? (
-                                    <motion.div key="existing-choice" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col text-left font-sans">
-                                        <h3 className="text-3xl font-extralight text-white tracking-tighter mb-4 italic">Protocolo de Migración</h3>
-                                        <p className="text-[11px] text-white/30 font-light mb-10 uppercase tracking-widest">Identifica el núcleo de origen para la transferencia de datos.</p>
-
-                                        <div className="space-y-4 mb-10">
-                                            {['internal', 'other'].map((opt) => (
-                                                <button
-                                                    key={opt}
-                                                    onClick={() => setBspChoice(opt as any)}
-                                                    className={`w-full text-left p-6 rounded-[24px] border transition-all flex items-start gap-5 ${bspChoice === opt ? 'border-primary/50 bg-primary/5' : 'border-white/5 hover:border-white/10 bg-white/[0.02]'}`}
-                                                >
-                                                    <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${bspChoice === opt ? 'bg-primary text-white' : 'bg-white/5 text-white/20'}`}>
-                                                        {bspChoice === opt ? <CheckCircle2 className="w-4 h-4" /> : <Circle className="w-3 h-3" />}
-                                                    </div>
-                                                    <div>
-                                                        <p className="font-bold text-white text-[11px] mb-1 uppercase tracking-[0.2em]">{opt === 'internal' ? 'Cuenta Nativa elizmey' : 'BSP Externo (Cloud API)'}</p>
-                                                        {opt === 'other' && (
-                                                            <p className="text-[10px] text-white/30 font-light leading-relaxed">Transferencia de WABA desde proveedores como Vonage, Twilio o Messagebird.</p>
-                                                        )}
-                                                    </div>
-                                                </button>
-                                            ))}
-                                        </div>
-
-                                        <button
-                                            onClick={() => setStep(3)}
-                                            disabled={!bspChoice}
-                                            className="px-10 h-14 rounded-full text-[10px] font-bold uppercase tracking-[0.3em] bg-white/5 border border-white/10 hover:bg-white/10 transition-all text-white shadow-xl disabled:opacity-10 w-fit"
-                                        >
-                                            Iniciar Traspaso
-                                        </button>
-                                    </motion.div>
-                                ) : (step === 3 && wizardPath === 'existing') ? (
-                                    <motion.div key="existing-migrate" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col text-left font-sans">
-                                        <h3 className="text-3xl font-extralight text-white tracking-tighter mb-4">Migración de Infraestructura</h3>
-                                        <p className="text-[11px] text-white/30 font-light mb-10 uppercase tracking-widest italic">Sincronización de plantillas y calificación de calidad.</p>
-
-                                        <div className="bg-white/5 border border-white/10 rounded-[28px] p-8 mb-10">
-                                            <div className="flex items-start gap-4">
-                                                <div className="p-2 bg-primary/20 rounded-lg"><AlertCircle className="w-5 h-5 text-primary" /></div>
-                                                <p className="text-[11px] text-white/40 leading-relaxed font-light">
-                                                    Este proceso moverá de forma íntegra tu identidad comercial, límites de mensajería y plantillas aprobadas hacia el control autónomo de elizmey.
+                                            <div className="flex items-start gap-3">
+                                                <span className="w-6 h-6 rounded-full bg-blue-500/20 text-blue-300 text-xs font-bold flex items-center justify-center shrink-0">3</span>
+                                                <p className="text-xs text-white/75 leading-relaxed">
+                                                    Haz clic en <strong>Ingresar Token y Conectar</strong> aquí abajo: elizmey detectará tu número automáticamente.
                                                 </p>
                                             </div>
                                         </div>
 
-                                        <div className="space-y-6 mb-12">
-                                            <div className="group transition-all">
-                                                <p className="text-[10px] text-white font-bold mb-1 uppercase tracking-[0.2em]">01. Reset Security Flow</p>
-                                                <p className="text-[10px] text-white/20 font-light leading-relaxed uppercase">Desactivar 2FA en el Business Manager de Meta antes de iniciar.</p>
-                                            </div>
-                                            <div className="group transition-all">
-                                                <p className="text-[10px] text-white font-bold mb-1 uppercase tracking-[0.2em]">02. Approval Status</p>
-                                                <p className="text-[10px] text-white/20 font-light leading-relaxed uppercase">Verificar que el nombre y estado de WABA estén aprobados por Meta.</p>
-                                            </div>
-                                            <div className="group transition-all border-b border-white/5 pb-6">
-                                                <p className="text-[10px] text-white font-bold mb-1 uppercase tracking-[0.2em]">03. Popup Permissions</p>
-                                                <p className="text-[10px] text-white/20 font-light leading-relaxed uppercase">Permitir ventanas emergentes para el handshake oficial de Meta.</p>
-                                            </div>
+                                        <div className="flex flex-wrap items-center gap-3 mt-auto pt-4 border-t border-white/10">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setConnectionMode('manual');
+                                                    setStep(1);
+                                                }}
+                                                className="px-6 h-11 rounded-full text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-all flex items-center gap-2 cursor-pointer"
+                                            >
+                                                <Zap className="w-3.5 h-3.5" />
+                                                <span>Ingresar Token y Conectar</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={handleConnectFacebook}
+                                                className="px-5 h-11 rounded-full text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 hover:text-white transition-all cursor-pointer"
+                                            >
+                                                Login con Meta (HTTPS)
+                                            </button>
+                                        </div>
+                                    </motion.div>
+                                ) : (step === 2 && wizardPath === 'existing') ? (
+                                    <motion.div key="existing-choice" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col text-left font-sans">
+                                        <h3 className="text-2xl font-light text-white tracking-tight mb-2">
+                                            ¿Cómo prefieres conectar tu cuenta?
+                                        </h3>
+                                        <p className="text-xs text-white/45 font-light mb-6 leading-relaxed">
+                                            Elige el método que te resulte más cómodo para vincular tu WhatsApp Business.
+                                        </p>
+
+                                        <div className="space-y-3 mb-6">
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setConnectionMode('manual');
+                                                    setStep(1);
+                                                }}
+                                                className="w-full text-left p-5 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/15 transition-all flex items-start gap-4 cursor-pointer"
+                                            >
+                                                <div className="w-9 h-9 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0">
+                                                    <Zap className="w-4 h-4" />
+                                                </div>
+                                                <div>
+                                                    <div className="flex items-center gap-2 mb-1">
+                                                        <p className="font-semibold text-white text-xs md:text-sm">
+                                                            Conexión con Token de Meta (Recomendado)
+                                                        </p>
+                                                    </div>
+                                                    <p className="text-[11px] text-white/60 font-light leading-relaxed">
+                                                        Funciona siempre (en local y producción). Pega tu Access Token y WABA ID, y elizmey cargará tus números automáticamente.
+                                                    </p>
+                                                </div>
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setBspChoice('other');
+                                                    setStep(3);
+                                                }}
+                                                className="w-full text-left p-5 rounded-2xl border border-white/10 hover:border-white/20 bg-white/[0.02] hover:bg-white/[0.05] transition-all flex items-start gap-4 cursor-pointer"
+                                            >
+                                                <div className="w-9 h-9 rounded-full bg-blue-500/15 text-blue-400 flex items-center justify-center shrink-0">
+                                                    <ShieldCheck className="w-4 h-4" />
+                                                </div>
+                                                <div>
+                                                    <p className="font-semibold text-white text-xs md:text-sm mb-1">
+                                                        Conexión con ventana de Facebook / Meta OAuth
+                                                    </p>
+                                                    <p className="text-[11px] text-white/45 font-light leading-relaxed">
+                                                        Autoriza con tu cuenta de Facebook Business en 1 clic (requiere estar en dominio HTTPS).
+                                                    </p>
+                                                </div>
+                                            </button>
+                                        </div>
+                                    </motion.div>
+                                ) : (step === 3 && wizardPath === 'existing') ? (
+                                    <motion.div key="existing-migrate" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="flex-1 flex flex-col text-left font-sans">
+                                        <h3 className="text-2xl font-light text-white tracking-tight mb-2">
+                                            Autorización con Meta Business
+                                        </h3>
+                                        <p className="text-xs text-white/45 font-light mb-6 leading-relaxed">
+                                            Conecta tu WABA oficial con permisos de mensajería y plantillas.
+                                        </p>
+
+                                        <div className="bg-white/[0.03] border border-white/10 rounded-2xl p-5 mb-6 space-y-3 text-xs text-white/70">
+                                            <p>1. Asegúrate de tener ventanas emergentes permitidas en tu navegador.</p>
+                                            <p>2. Debes estar accediendo desde un dominio <strong>HTTPS</strong> (si estás en localhost, usa el botón de Token directo).</p>
+                                            <p>3. Selecciona tu cuenta comercial y el número de WhatsApp al autorizar.</p>
                                         </div>
 
-                                        <button
-                                            onClick={handleConnectFacebook}
-                                            className="bg-primary hover:bg-primary/80 text-white w-fit px-12 h-14 rounded-full text-[10px] font-bold uppercase tracking-[0.3em] transition-all flex items-center gap-4 shadow-[0_0_30px_rgba(37,99,235,0.2)]"
-                                        >
-                                            <svg className="w-4 h-4 fill-current" viewBox="0 0 24 24"><path d="M22.675 0h-21.35c-.732 0-1.325.593-1.325 1.325v21.351c0 .731.593 1.324 1.325 1.324h11.495v-9.294h-3.128v-3.622h3.128v-2.671c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12v9.293h6.116c.73 0 1.323-.593 1.323-1.325v-21.35c0-.732-.593-1.325-1.325-1.325z" /></svg>
-                                            Authorize Meta Migration
-                                        </button>
+                                        <div className="flex flex-wrap items-center gap-3 mt-auto pt-4 border-t border-white/10">
+                                            <button
+                                                type="button"
+                                                onClick={handleConnectFacebook}
+                                                className="bg-blue-600 hover:bg-blue-500 text-white px-7 h-11 rounded-full text-xs font-semibold transition-all flex items-center gap-2.5 cursor-pointer"
+                                            >
+                                                <span>Conectar con Facebook</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setConnectionMode('manual');
+                                                    setStep(1);
+                                                }}
+                                                className="px-5 h-11 rounded-full text-xs font-medium bg-white/5 hover:bg-white/10 border border-white/10 text-white/80 hover:text-white transition-all cursor-pointer"
+                                            >
+                                                Usar Token directo
+                                            </button>
+                                        </div>
                                     </motion.div>
                                 ) : (
 

@@ -19,6 +19,8 @@ import {
   FileText,
   Settings,
   Zap,
+  Lock,
+  PlugZap,
 } from "lucide-react";
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/contexts/AuthContext';
@@ -35,6 +37,12 @@ import {
 import { toast } from 'sonner';
 import { ChannelIcons } from '@/components/automation/ChannelIcons';
 import { isBotActiveValue } from '@/lib/automation/botActivation';
+import { getWhatsAppIntegrationHealth } from '@/lib/omnichannel/whatsappIntegrationStatus';
+import {
+  subscribeSlotConnections,
+  type NumberSlot,
+  type SlotConnections,
+} from '@/lib/whatsapp/numbers';
 import {
   Dialog,
   DialogContent,
@@ -152,11 +160,87 @@ export function CsoAutomationContent() {
   // Create Bot Modal State
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newBotName, setNewBotName] = useState('');
-  const [selectedChannel, setSelectedChannel] = useState<ChannelSlug>('whatsapp');
+  const [selectedChannel, setSelectedChannel] = useState<ChannelSlug | null>(null);
   const [isCreating, setIsCreating] = useState(false);
+
+  // Connected integrations state (to lock channels not connected in Integraciones)
+  const [rawIntegrations, setRawIntegrations] = useState<Record<string, any>>({});
+  const [waSlotConnections, setWaSlotConnections] = useState<SlotConnections>({
+    general: { connected: false },
+    support: { connected: false },
+    broadcast: { connected: false },
+  });
+  const [integrationsLoaded, setIntegrationsLoaded] = useState(false);
 
   // Delete confirmation
   const [botToDelete, setBotToDelete] = useState<CreatedBot | null>(null);
+
+  // Real-time subscription to entity integrations
+  useEffect(() => {
+    if (authLoading) return;
+    if (!currentUser || !firestoreId) {
+      setIntegrationsLoaded(true);
+      return;
+    }
+
+    const integrationsRef = collection(db, `users/${currentUser.uid}/entities/${firestoreId}/integrations`);
+    const unsubIntegrations = onSnapshot(
+      integrationsRef,
+      (snapshot) => {
+        const raw: Record<string, any> = {};
+        snapshot.docs.forEach((d) => {
+          if (d.id === '_init') return;
+          raw[d.id] = d.data();
+        });
+        setRawIntegrations(raw);
+        setIntegrationsLoaded(true);
+      },
+      () => {
+        setRawIntegrations({});
+        setIntegrationsLoaded(true);
+      }
+    );
+
+    const tenantPath = `users/${currentUser.uid}/entities/${firestoreId}`;
+    const unsubSlots = subscribeSlotConnections(tenantPath, setWaSlotConnections);
+
+    return () => {
+      unsubIntegrations();
+      unsubSlots();
+    };
+  }, [authLoading, currentUser, firestoreId]);
+
+  const connectedChannels = useMemo<Record<ChannelSlug, boolean>>(() => {
+    const waHealth = getWhatsAppIntegrationHealth(
+      rawIntegrations.whatsapp,
+      rawIntegrations.whatsapp_internal
+    );
+    const hasConnectedWaSlot = (['general', 'support', 'broadcast'] as NumberSlot[]).some(
+      (s) => waSlotConnections[s]?.connected
+    );
+    const whatsappConnected =
+      waHealth.level === 'ready' || waHealth.level === 'partial' || hasConnectedWaSlot;
+
+    return {
+      whatsapp: whatsappConnected,
+      messenger: rawIntegrations.messenger?.status === 'Connected',
+      'instagram-dm': rawIntegrations.instagram?.status === 'Connected',
+      telegram: rawIntegrations.telegram?.status === 'Connected',
+    };
+  }, [rawIntegrations, waSlotConnections]);
+
+  const hasAnyConnectedChannel = useMemo(
+    () => ALLOWED_CHANNELS.some((c) => connectedChannels[c.slug]),
+    [connectedChannels]
+  );
+
+  // Keep selectedChannel synced to an active/connected channel when opening the modal
+  useEffect(() => {
+    if (!isCreateModalOpen) return;
+    if (selectedChannel && connectedChannels[selectedChannel]) return;
+    const firstConnected = ALLOWED_CHANNELS.find((c) => connectedChannels[c.slug]);
+    setSelectedChannel(firstConnected ? firstConnected.slug : null);
+  }, [isCreateModalOpen, connectedChannels, selectedChannel]);
 
   // Subscriptions to the 4 channel collections in real time
   useEffect(() => {
@@ -285,6 +369,10 @@ export function CsoAutomationContent() {
 
   // Create Bot
   const handleCreateBot = async () => {
+    if (!selectedChannel || !connectedChannels[selectedChannel]) {
+      toast.error('Debes conectar al menos un canal en Integraciones antes de crear un chatbot.');
+      return;
+    }
     if (!newBotName.trim()) {
       toast.error('Escribe un nombre para el chatbot.');
       return;
@@ -295,7 +383,7 @@ export function CsoAutomationContent() {
     }
 
     setIsCreating(true);
-    const channelConfig = ALLOWED_CHANNELS.find((c) => c.slug === selectedChannel) || ALLOWED_CHANNELS[0];
+    const channelConfig = ALLOWED_CHANNELS.find((c) => c.slug === selectedChannel)!;
     const isDemoMode = currentUser.uid.startsWith('demo');
 
     const createLocally = () => {
@@ -438,7 +526,8 @@ export function CsoAutomationContent() {
           <Button
             onClick={() => {
               setNewBotName('');
-              setSelectedChannel('whatsapp');
+              const firstConnected = ALLOWED_CHANNELS.find((c) => connectedChannels[c.slug]);
+              setSelectedChannel(firstConnected ? firstConnected.slug : null);
               setIsCreateModalOpen(true);
             }}
             className="bg-white hover:bg-neutral-200 text-black font-medium text-xs md:text-sm px-5 py-2.5 rounded-xl shadow-lg shadow-white/5 transition-all flex items-center gap-2 hover:scale-[1.02] active:scale-[0.98]"
@@ -472,6 +561,7 @@ export function CsoAutomationContent() {
           const Icon = channel.Icon;
           const count = channelBots[channel.slug]?.length || 0;
           const isActive = activeFilter === channel.slug;
+          const isConnected = connectedChannels[channel.slug];
           return (
             <button
               key={channel.slug}
@@ -479,11 +569,15 @@ export function CsoAutomationContent() {
               className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-medium transition-all shrink-0 border ${
                 isActive
                   ? 'bg-white text-black font-semibold border-white'
-                  : 'bg-white/[0.04] text-neutral-400 hover:text-white hover:bg-white/[0.08] border-white/5'
+                  : isConnected
+                  ? 'bg-white/[0.04] text-neutral-300 hover:text-white hover:bg-white/[0.08] border-white/10'
+                  : 'bg-white/[0.02] text-neutral-500 hover:text-neutral-300 border-white/5 opacity-60'
               }`}
+              title={isConnected ? `${channel.title} (Conectado)` : `${channel.title} (Sin conectar en Integraciones)`}
             >
-              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-black' : channel.iconColor}`} />
+              <Icon className={`w-3.5 h-3.5 ${isActive ? 'text-black' : isConnected ? channel.iconColor : 'text-neutral-500'}`} />
               <span>{channel.title}</span>
+              {!isConnected && <Lock className="w-3 h-3 opacity-60" />}
               <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
                 isActive ? 'bg-black/15 text-black' : 'bg-white/10 text-neutral-300'
               }`}>
@@ -625,7 +719,7 @@ export function CsoAutomationContent() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {[
             { icon: <FileText className="w-6 h-6 text-sky-400" />, title: "Respuestas Rápidas", description: "Crea y gestiona plantillas de mensajes para responder más rápido a las preguntas comunes.", action: "Gestionar Plantillas" },
-            { icon: <Zap className="w-6 h-6 text-amber-400" />, title: "Sugerencias de SI", description: "Activa sugerencias de respuesta impulsadas por SI basadas en los mensajes del cliente.", action: "Configurar SI" },
+            { icon: <Zap className="w-6 h-6 text-amber-400" />, title: "Sugerencias de Lucy IA", description: "Activa sugerencias de respuesta impulsadas por Lucy IA basadas en los mensajes del cliente.", action: "Configurar Lucy IA" },
             { icon: <Users className="w-6 h-6 text-rose-400" />, title: "Asignación de Chats", description: "Establece reglas para asignar automáticamente nuevas conversaciones a miembros específicos del equipo.", action: "Definir Reglas" },
             { icon: <Clock className="w-6 h-6 text-indigo-400" />, title: "Mensajes Programados", description: "Gestiona y visualiza todos los mensajes que están programados para ser enviados en el futuro.", action: "Ver Programación" },
             { icon: <Settings className="w-6 h-6 text-slate-400" />, title: "Flujos de Trabajo", description: "Crea flujos de trabajo avanzados, como añadir una etiqueta si un mensaje contiene una palabra específica.", action: "Crear Flujos" },
@@ -676,42 +770,113 @@ export function CsoAutomationContent() {
                 className="bg-black/60 border-white/15 text-white text-sm rounded-xl focus:border-white/30"
                 autoFocus
                 onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleCreateBot();
+                  if (e.key === 'Enter' && selectedChannel && connectedChannels[selectedChannel]) {
+                    handleCreateBot();
+                  }
                 }}
               />
             </div>
 
             {/* Channel Selection */}
             <div>
-              <label className="text-xs text-neutral-400 font-medium block mb-2">
-                Canal de Destino
-              </label>
+              <div className="flex items-center justify-between mb-2">
+                <label className="text-xs text-neutral-400 font-medium">
+                  Canal de Destino
+                </label>
+                <span className="text-[10px] text-neutral-500">
+                  Solo canales conectados en Integraciones
+                </span>
+              </div>
               <div className="grid grid-cols-2 gap-2.5">
                 {ALLOWED_CHANNELS.map((channel) => {
                   const Icon = channel.Icon;
-                  const isSelected = selectedChannel === channel.slug;
+                  const isConnected = connectedChannels[channel.slug];
+                  const isSelected = isConnected && selectedChannel === channel.slug;
                   return (
                     <button
                       key={channel.slug}
                       type="button"
-                      onClick={() => setSelectedChannel(channel.slug)}
-                      className={`flex items-center gap-2.5 p-3 rounded-xl border text-left transition-all ${
-                        isSelected
-                          ? `bg-white/10 ${channel.activeBorder} ring-1 ring-white/20 text-white`
-                          : 'bg-white/[0.02] border-white/8 text-neutral-400 hover:bg-white/[0.05] hover:text-white'
+                      aria-disabled={!isConnected}
+                      onClick={() => {
+                        if (!isConnected) {
+                          toast.info(`Conecta ${channel.title} en Integraciones para habilitar este canal.`);
+                          return;
+                        }
+                        setSelectedChannel(channel.slug);
+                      }}
+                      className={`relative flex items-center gap-2.5 p-3 rounded-xl border text-left transition-all ${
+                        !isConnected
+                          ? 'bg-white/[0.01] border-white/5 text-neutral-600 opacity-45 grayscale cursor-not-allowed'
+                          : isSelected
+                          ? `bg-white/10 ${channel.activeBorder} ring-1 ring-white/25 text-white cursor-pointer shadow-lg`
+                          : 'bg-white/[0.03] border-white/10 text-neutral-300 hover:bg-white/[0.07] hover:text-white cursor-pointer'
                       }`}
                     >
-                      <div className={`p-1.5 rounded-lg ${channel.activeBg} shrink-0`}>
-                        <Icon className={`w-4 h-4 ${channel.iconColor}`} />
+                      <div
+                        className={`p-1.5 rounded-lg shrink-0 ${
+                          isConnected ? channel.activeBg : 'bg-white/[0.04]'
+                        }`}
+                      >
+                        <Icon
+                          className={`w-4 h-4 ${
+                            isConnected ? channel.iconColor : 'text-neutral-500'
+                          }`}
+                        />
                       </div>
-                      <div className="min-w-0">
-                        <p className="text-xs font-medium text-white truncate">{channel.title}</p>
-                        <p className="text-[10px] text-neutral-500">Flujo de DM</p>
+                      <div className="min-w-0 flex-1">
+                        <p
+                          className={`text-xs font-medium truncate ${
+                            isConnected ? 'text-white' : 'text-neutral-400'
+                          }`}
+                        >
+                          {channel.title}
+                        </p>
+                        <p className="text-[10px] flex items-center gap-1 mt-0.5">
+                          {isConnected ? (
+                            <>
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" />
+                              <span className="text-emerald-400/90">Conectado</span>
+                            </>
+                          ) : (
+                            <>
+                              <Lock className="w-2.5 h-2.5 text-neutral-500 shrink-0" />
+                              <span className="text-neutral-500 truncate">No conectado</span>
+                            </>
+                          )}
+                        </p>
                       </div>
                     </button>
                   );
                 })}
               </div>
+
+              {integrationsLoaded && !hasAnyConnectedChannel && (
+                <div className="mt-3 p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 flex flex-col gap-2.5">
+                  <div className="flex items-start gap-2.5">
+                    <Lock className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-xs font-medium text-amber-300">
+                        Ningún canal conectado todavía
+                      </p>
+                      <p className="text-[11px] text-neutral-300/80 mt-0.5 leading-relaxed">
+                        Conecta primero WhatsApp, Messenger, Instagram o Telegram en Integraciones para poder crear y activar chatbots.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsCreateModalOpen(false);
+                      router.push(`/home/${routeSegment}/integrations`);
+                    }}
+                    className="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-amber-200 text-[11px] font-medium transition-colors cursor-pointer"
+                  >
+                    <PlugZap className="w-3.5 h-3.5" />
+                    <span>Ir a Integraciones</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -727,8 +892,13 @@ export function CsoAutomationContent() {
             <Button
               type="button"
               onClick={handleCreateBot}
-              disabled={isCreating || !newBotName.trim()}
-              className="bg-white hover:bg-neutral-200 text-black text-xs font-semibold px-4 rounded-xl flex items-center gap-1.5 disabled:opacity-50"
+              disabled={
+                isCreating ||
+                !newBotName.trim() ||
+                !selectedChannel ||
+                !connectedChannels[selectedChannel]
+              }
+              className="bg-white hover:bg-neutral-200 text-black text-xs font-semibold px-4 rounded-xl flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
             >
               {isCreating ? (
                 <>

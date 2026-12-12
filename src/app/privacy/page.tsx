@@ -75,7 +75,7 @@ const sections: LegalSection[] = [
     {
         heading: "Super Intelligence (SI) and automated decisions",
         body: [
-            "elizmey includes intelligent features, which are powered by machine-learning models operated by third-party providers. When you use them, the content you submit (and the context needed to answer, such as relevant conversation or record content you choose to include) is sent to our third-party model providers (for example Google Gemini) to generate a response. We do not ourselves use Customer Data to train generalized models. Our model providers process submitted content under their own terms and privacy policies.",
+            "elizmey includes intelligent features powered by Lucy IA. When you use them, the content you submit (and the context needed to answer, such as relevant conversation or record content you choose to include) is processed by Lucy IA to generate a response. We do not ourselves use Customer Data to train generalized models.",
             "SI output is generated automatically by a non-human system; it can be inaccurate, incomplete or inappropriate and should be reviewed before you rely on it or send it to others. We do not use the Service to make decisions that produce legal or similarly significant effects about individuals based solely on automated processing; automations you configure (such as auto-replies, routing or tagging) are controlled by you and are your responsibility. Where applicable law gives you rights regarding automated decision-making, you can contact us to exercise them.",
         ],
     },
@@ -110,7 +110,7 @@ const sections: LegalSection[] = [
                 "Vercel: application hosting and delivery (United States and global edge network).",
                 "Stripe: card payment processing and subscription billing (United States and other countries where Stripe operates).",
                 "Solana network participants and RPC providers: on-chain payments and wallet interactions (public blockchain).",
-                "Google (Gemini / Vertex AI) and other model providers we enable: processing of content submitted to SI features.",
+                "Lucy IA: processing of content submitted to intelligent automation and chatbot features.",
                 "Meta Platforms, Google, Telegram and X: when you connect their services (these providers act under their own terms and privacy policies).",
                 "Email and communication tools we use to respond to support, legal and careers requests.",
             ],

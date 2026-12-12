@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/firebase-admin';
+import { db, hasAdminCredentials } from '@/lib/firebase-admin';
 import { getSubscriptionCurrentDocPath } from './payment-config';
 import { graceDays } from './renewals.server';
 import { NO_ENTITLEMENTS, entitlementsForPlan, minimumPlanForSuite, normalizePlan, PLAN_LABELS, type Entitlements } from './plans';
@@ -17,6 +17,14 @@ export function subscriptionsEnforced(): boolean {
 
 /** Permisos reales de una entidad, leídos con Admin SDK (el cliente no puede falsificar este documento). */
 export async function getEntityEntitlements(userId: string, entityId: string): Promise<Entitlements> {
+    if (entityId === 'personal' || entityId === 'life') {
+        return { active: true, plan: 'persona', suites: [], orgChart: false, free: true, expiresAt: null };
+    }
+
+    if (!hasAdminCredentials()) {
+        return NO_ENTITLEMENTS;
+    }
+
     const entitySnap = await db.doc(`users/${userId}/entities/${entityId}`).get();
     if (entitySnap.exists && entitySnap.data()?.type === 'persona') {
         return { active: true, plan: 'persona', suites: [], orgChart: false, free: true, expiresAt: null };

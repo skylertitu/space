@@ -20,7 +20,7 @@ import InstagramModal from './components/instagram/InstagramModal';
 import TelegramModal from './components/telegram/TelegramModal';
 import TwitterModal from './components/twitter/TwitterModal';
 import GmailModal from './components/gmail/GmailModal';
-import GeminiModal from './components/gemini/GeminiModal';
+import LucyModal from './components/lucy/LucyModal';
 import StripeModal from './components/stripe/StripeModal';
 
 export default function IntegrationsPage() {
@@ -116,7 +116,7 @@ export default function IntegrationsPage() {
     });
 
     const handleConnect = async (integration: Integration) => {
-        if (!['whatsapp', 'messenger', 'instagram', 'telegram', 'x_twitter', 'gmail', 'gemini', 'stripe'].includes(integration.id)) {
+        if (!['whatsapp', 'messenger', 'instagram', 'telegram', 'x_twitter', 'gmail', 'lucy', 'stripe'].includes(integration.id)) {
             toast.info(`${integration.name}: Esta integración estará disponible próximamente en elizmey.`);
             return;
         }
@@ -276,8 +276,8 @@ export default function IntegrationsPage() {
                     currentUser={currentUser}
                 />
             )}
-            {activeIntegration?.id === 'gemini' && (
-                <GeminiModal
+            {activeIntegration?.id === 'lucy' && (
+                <LucyModal
                     isOpen={isModalOpen}
                     onClose={() => {
                         setIsModalOpen(false);

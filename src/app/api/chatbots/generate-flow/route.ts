@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import type { Edge, Node } from 'reactflow';
 import { db } from '@/lib/firebase-admin';
-import { resolveTenantGeminiKey } from '@/lib/chatbot/resolveTenantGeminiKey';
+import { resolveTenantLucyConfig } from '@/lib/lucy/config';
 import { generateFlowFromText } from '@/lib/chatbot/generateFlowFromText';
 import type { FlowEditMode } from '@/lib/chatbot/flowGraphOps';
 import { guardApi } from '@/lib/apiAuth';
@@ -47,12 +47,12 @@ export async function POST(req: Request) {
             );
         }
 
-        const geminiKey = await resolveTenantGeminiKey(db, userId, entityId);
-        if (!geminiKey) {
+        const lucyConfig = await resolveTenantLucyConfig(db, userId, entityId);
+        if (!lucyConfig) {
             return NextResponse.json(
                 {
-                    error: 'Gemini no está conectado para esta entidad. Ve a Integraciones → Gemini.',
-                    code: 'GEMINI_NOT_CONNECTED',
+                    error: 'Lucy IA no está conectada para esta entidad. Ve a Integraciones → Lucy IA.',
+                    code: 'LUCY_NOT_CONNECTED',
                 },
                 { status: 422 }
             );
@@ -64,13 +64,13 @@ export async function POST(req: Request) {
         // Cap payload size for safety
         if (nodes.length > 250) {
             return NextResponse.json(
-                { error: 'El flujo actual es demasiado grande para editar con SI.' },
+                { error: 'El flujo actual es demasiado grande para editar con Lucy IA.' },
                 { status: 400 }
             );
         }
 
         const result = await generateFlowFromText({
-            apiKey: geminiKey,
+            lucyConfig,
             script: text,
             mode: mode as FlowEditMode | undefined,
             currentNodes: nodes,

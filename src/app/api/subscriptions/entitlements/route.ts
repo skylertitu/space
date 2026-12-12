@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { guardApi } from '@/lib/apiAuth';
+import { hasAdminCredentials } from '@/lib/firebase-admin';
 import { getEntityEntitlements, subscriptionsEnforced } from '@/lib/subscriptions/entitlements.server';
 
 export const dynamic = 'force-dynamic';
@@ -15,7 +16,8 @@ export async function GET(req: Request) {
 
     try {
         const entitlements = await getEntityEntitlements(userId, entityId);
-        return NextResponse.json({ ...entitlements, enforced: subscriptionsEnforced() });
+        const enforced = hasAdminCredentials() ? subscriptionsEnforced() : false;
+        return NextResponse.json({ ...entitlements, enforced });
     } catch (e: any) {
         console.error('[subscriptions/entitlements] error:', e?.message);
         return NextResponse.json({ error: 'No se pudieron calcular los permisos.' }, { status: 500 });

@@ -13,7 +13,11 @@ import {
     Loader2, 
     Clock, 
     Users,
-    ArrowLeft
+    ArrowLeft,
+    SlidersHorizontal,
+    BarChart3,
+    Check,
+    X
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -61,6 +65,9 @@ export default function BroadcastsListPage() {
     const [viewMode, setViewMode] = useState<"Table" | "Calendar">("Table");
     const [selectedFilter, setSelectedFilter] = useState<string>("All");
     const [searchQuery, setSearchQuery] = useState<string>("");
+    const [isFilterMenuOpen, setIsFilterMenuOpen] = useState<boolean>(false);
+    const [isStatsMenuOpen, setIsStatsMenuOpen] = useState<boolean>(false);
+    const filterPopoverRef = useRef<HTMLDivElement>(null);
 
     // Sorting state
     const [sortColumn, setSortColumn] = useState<SortColumn | null>(null);
@@ -137,13 +144,17 @@ export default function BroadcastsListPage() {
             });
     }, [broadcasts, currentUser?.uid, entityId]);
 
-    // Row menu click outside listener
+    // Row menu & filter popover click outside listener
     const rowMenuRef = useRef<HTMLDivElement>(null);
     useEffect(() => {
         function handleClickOutside(event: MouseEvent) {
             if (rowMenuRef.current && !rowMenuRef.current.contains(event.target as Node)) {
                 const isToggle = (event.target as HTMLElement).closest(".actions-toggle-btn");
                 if (!isToggle) setActiveRowMenuId(null);
+            }
+            if (filterPopoverRef.current && !filterPopoverRef.current.contains(event.target as Node)) {
+                setIsFilterMenuOpen(false);
+                setIsStatsMenuOpen(false);
             }
         }
         document.addEventListener("mousedown", handleClickOutside);
@@ -179,15 +190,16 @@ export default function BroadcastsListPage() {
         }
     };
 
-    // Filter categories
+    // Filter categories (Spanish labels, preserving internal status values)
     const categories = [
-        { name: "All", dotColor: "bg-blue-500" },
-        { name: "Draft", dotColor: "bg-neutral-400" },
-        { name: "Scheduled", dotColor: "bg-amber-500" },
-        { name: "Sending", dotColor: "bg-emerald-500" },
-        { name: "Completed", dotColor: "bg-green-500" },
-        { name: "Failed", dotColor: "bg-rose-500" }
+        { name: "All", label: "Todas", dotColor: "bg-blue-500" },
+        { name: "Draft", label: "Borrador", dotColor: "bg-neutral-400" },
+        { name: "Scheduled", label: "Programadas", dotColor: "bg-amber-500" },
+        { name: "Sending", label: "Enviando", dotColor: "bg-emerald-500" },
+        { name: "Completed", label: "Completadas", dotColor: "bg-green-500" },
+        { name: "Failed", label: "Fallidas", dotColor: "bg-rose-500" }
     ];
+    const activeCategory = categories.find((c) => c.name === selectedFilter) || categories[0];
 
     // Filter and Sort Broadcasts
     const aggregateStats = useMemo(() => {
@@ -442,16 +454,167 @@ export default function BroadcastsListPage() {
                 </div>
 
                 {/* Header Actions */}
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4 shrink-0">
-                    <div className="relative flex-1 max-w-md">
-                        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-500" />
-                        <Input
-                            type="text"
-                            placeholder="Buscar campañas..."
-                            value={searchQuery}
-                            onChange={(e) => setSearchQuery(e.target.value)}
-                            className="bg-white/[0.03] border-white/10 pl-9 text-xs py-2 focus:ring-1 focus:ring-violet-500 rounded-xl"
-                        />
+                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-5 shrink-0">
+                    {/* Buscador unificado con iconos integrados de Resumen y Filtrado por estado */}
+                    <div ref={filterPopoverRef} className="relative flex-1 max-w-lg">
+                        <div className="relative flex items-center bg-white/[0.03] border border-white/10 focus-within:border-violet-500/60 focus-within:ring-1 focus-within:ring-violet-500/30 rounded-xl transition-all">
+                            <Search className="ml-3 w-4 h-4 text-neutral-500 shrink-0" />
+                            <input
+                                type="text"
+                                placeholder="Buscar campañas..."
+                                value={searchQuery}
+                                onChange={(e) => setSearchQuery(e.target.value)}
+                                className="flex-1 min-w-0 bg-transparent border-none outline-none px-2.5 py-2.5 text-xs text-white placeholder:text-neutral-500"
+                            />
+
+                            {/* Chip compacto cuando hay un filtro de estado activo */}
+                            {selectedFilter !== "All" && (
+                                <span className="mr-1.5 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-violet-500/15 border border-violet-500/30 text-[11px] text-violet-200 shrink-0">
+                                    <span className={cn("w-1.5 h-1.5 rounded-full", activeCategory.dotColor)} />
+                                    <span>{activeCategory.label}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => setSelectedFilter("All")}
+                                        className="text-violet-300/70 hover:text-white cursor-pointer"
+                                        title="Quitar filtro"
+                                        aria-label="Quitar filtro"
+                                    >
+                                        <X className="w-3 h-3" />
+                                    </button>
+                                </span>
+                            )}
+
+                            {/* Separador sutil */}
+                            <div className="h-4 w-px bg-white/10 mx-1 shrink-0" />
+
+                            {/* Botón Resumen de métricas */}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsStatsMenuOpen((v) => !v);
+                                    setIsFilterMenuOpen(false);
+                                }}
+                                title="Resumen de campañas"
+                                aria-label="Resumen de campañas"
+                                className={cn(
+                                    "p-1.5 mr-0.5 rounded-lg transition-colors cursor-pointer shrink-0 flex items-center gap-1 text-[11px]",
+                                    isStatsMenuOpen
+                                        ? "bg-white/10 text-white"
+                                        : "text-neutral-400 hover:text-white hover:bg-white/[0.06]"
+                                )}
+                            >
+                                <BarChart3 className="w-3.5 h-3.5" />
+                                <span className="hidden md:inline font-mono text-[10px] text-neutral-300 tabular-nums">
+                                    {aggregateStats.campaigns}
+                                </span>
+                            </button>
+
+                            {/* Botón Filtro por estado / categoría */}
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setIsFilterMenuOpen((v) => !v);
+                                    setIsStatsMenuOpen(false);
+                                }}
+                                title="Filtrar por estado"
+                                aria-label="Filtrar por estado"
+                                className={cn(
+                                    "p-1.5 mr-1.5 rounded-lg transition-colors cursor-pointer shrink-0 relative",
+                                    isFilterMenuOpen || selectedFilter !== "All"
+                                        ? "bg-violet-500/20 text-violet-300"
+                                        : "text-neutral-400 hover:text-white hover:bg-white/[0.06]"
+                                )}
+                            >
+                                <SlidersHorizontal className="w-3.5 h-3.5" />
+                                {selectedFilter !== "All" && (
+                                    <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-violet-400" />
+                                )}
+                            </button>
+                        </div>
+
+                        {/* Popover: Filtrar por estado */}
+                        {isFilterMenuOpen && (
+                            <div className="absolute right-0 top-full mt-2 w-60 bg-[#0e1017]/95 border border-white/10 backdrop-blur-2xl rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] p-2 z-50">
+                                <div className="flex items-center justify-between px-2.5 py-1.5 mb-1 border-b border-white/5">
+                                    <span className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400">
+                                        Filtrar por estado
+                                    </span>
+                                    {selectedFilter !== "All" && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                setSelectedFilter("All");
+                                                setIsFilterMenuOpen(false);
+                                            }}
+                                            className="text-[10px] text-violet-400 hover:text-violet-300 cursor-pointer"
+                                        >
+                                            Limpiar
+                                        </button>
+                                    )}
+                                </div>
+                                <div className="space-y-0.5">
+                                    {categories.map((cat) => {
+                                        const count = broadcasts.filter((b) => cat.name === "All" || b.status === cat.name).length;
+                                        const active = selectedFilter === cat.name;
+                                        return (
+                                            <button
+                                                key={cat.name}
+                                                type="button"
+                                                onClick={() => {
+                                                    setSelectedFilter(cat.name);
+                                                    setIsFilterMenuOpen(false);
+                                                }}
+                                                className={cn(
+                                                    "w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs transition-colors cursor-pointer",
+                                                    active
+                                                        ? "bg-violet-500/15 text-white font-medium"
+                                                        : "text-neutral-300 hover:bg-white/[0.05] hover:text-white"
+                                                )}
+                                            >
+                                                <div className="flex items-center gap-2.5">
+                                                    <span className={cn("w-2 h-2 rounded-full", cat.dotColor)} />
+                                                    <span>{cat.label}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="text-[10px] text-neutral-400 bg-white/5 px-1.5 py-0.5 rounded-full font-mono tabular-nums">
+                                                        {count}
+                                                    </span>
+                                                    {active && <Check className="w-3.5 h-3.5 text-violet-400" />}
+                                                </div>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Popover: Resumen de métricas */}
+                        {isStatsMenuOpen && (
+                            <div className="absolute right-0 top-full mt-2 w-72 bg-[#0e1017]/95 border border-white/10 backdrop-blur-2xl rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.8)] p-3 z-50">
+                                <p className="text-[10px] font-semibold uppercase tracking-widest text-neutral-400 px-1 mb-2.5">
+                                    Resumen de Difusiones
+                                </p>
+                                <div className="grid grid-cols-2 gap-2">
+                                    {[
+                                        { label: "Campañas", value: aggregateStats.campaigns, accent: "text-white" },
+                                        { label: "Destinatarios", value: aggregateStats.recipients, accent: "text-blue-300" },
+                                        { label: "Completadas", value: aggregateStats.completed, accent: "text-emerald-400" },
+                                        { label: "Respuestas", value: aggregateStats.replied, accent: "text-violet-300" },
+                                        { label: "Fallos", value: aggregateStats.failed, accent: "text-rose-400" },
+                                    ].map((s) => (
+                                        <div
+                                            key={s.label}
+                                            className="px-3 py-2 rounded-xl bg-white/[0.03] border border-white/5 flex flex-col"
+                                        >
+                                            <span className="text-[10px] text-neutral-500">{s.label}</span>
+                                            <span className={cn("text-base font-medium tabular-nums mt-0.5", s.accent)}>
+                                                {s.value}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -488,47 +651,6 @@ export default function BroadcastsListPage() {
                             <span>Crear Difusión</span>
                         </Button>
                     </div>
-                </div>
-
-                {/* Summary stats */}
-                <div className="flex items-center gap-6 px-1 mb-3 shrink-0 text-[11px]">
-                    {[
-                        { label: "Campañas", value: aggregateStats.campaigns },
-                        { label: "Destinatarios", value: aggregateStats.recipients },
-                        { label: "Completadas", value: aggregateStats.completed },
-                        { label: "Respuestas", value: aggregateStats.replied },
-                        { label: "Fallos", value: aggregateStats.failed },
-                    ].map((s) => (
-                        <div key={s.label} className="flex items-baseline gap-1.5">
-                            <span className="text-neutral-500">{s.label}</span>
-                            <span className="text-white font-normal tabular-nums">{s.value}</span>
-                        </div>
-                    ))}
-                </div>
-
-                {/* Status Filter Tabs */}
-                <div className="flex items-center gap-1.5 mb-3 px-1 overflow-x-auto no-scrollbar shrink-0">
-                    {categories.map((cat) => {
-                        const count = broadcasts.filter(b => cat.name === "All" || b.status === cat.name).length;
-                        return (
-                            <button
-                                key={cat.name}
-                                onClick={() => setSelectedFilter(cat.name)}
-                                className={cn(
-                                    "flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-normal border transition-all duration-200",
-                                    selectedFilter === cat.name
-                                        ? "bg-white/5 border-white/10 text-white shadow-sm"
-                                        : "bg-transparent border-transparent text-neutral-400 hover:text-neutral-200 hover:bg-white/[0.02]"
-                                )}
-                            >
-                                <span className={cn("w-1.5 h-1.5 rounded-full", cat.dotColor)} />
-                                <span>{cat.name}</span>
-                                <span className="text-[10px] text-neutral-500 bg-white/5 px-1.5 py-0.5 rounded-full font-mono">
-                                    {count}
-                                </span>
-                            </button>
-                        );
-                    })}
                 </div>
 
                 {/* Content / Table Component */}

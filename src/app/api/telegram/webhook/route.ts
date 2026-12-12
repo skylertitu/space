@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { db, admin } from '@/lib/firebase-admin';
 import { processChatbotFlow } from '@/lib/chatbotEngine';
-import { telegramSecretMatches } from '@/lib/webhookSignature';
+import { isEnforcing, telegramSecretMatches } from '@/lib/webhookSignature';
 import { buildBotQueueItem, createQueuedBotState, isDuplicateQueueMessage } from '@/lib/botQueue';
 import { deliverInboundToOpenConversation } from '@/lib/conversations/channelInbound';
 import { createHash } from 'crypto';
@@ -75,6 +75,9 @@ export async function POST(req: Request) {
                 console.warn(`[Telegram] secret_token inválido para ${entityPath}`);
                 return NextResponse.json({ error: 'Invalid secret' }, { status: 401 });
             }
+        } else if (isEnforcing()) {
+            console.warn(`[Telegram] bot sin secret_token RECHAZADO en ${entityPath}: reconectar para activar verificación`);
+            return NextResponse.json({ error: 'Webhook secret not configured' }, { status: 401 });
         } else {
             console.warn(`[Telegram] bot legacy sin secret_token en ${entityPath}: reconectar para activar la verificación`);
         }

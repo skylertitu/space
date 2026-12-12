@@ -41,6 +41,12 @@ interface ContactListProps {
 
 const columnHelper = createColumnHelper<any>();
 
+const STAGE_LABELS: Record<string, string> = {
+    'Prospecting': 'Prospección',
+    'In Progress': 'En Progreso',
+    'Closed': 'Cerrado',
+};
+
 const getTimeValue = (ts: any): number => {
     if (!ts) return 0;
     if (typeof ts.toMillis === 'function') return ts.toMillis();
@@ -68,7 +74,7 @@ export const ContactList: React.FC<ContactListProps> = ({
 }) => {
     const columns = [
         columnHelper.accessor('id', {
-            header: 'Selection',
+            header: 'Selección',
             cell: info => info.getValue(),
         }),
         columnHelper.accessor(row => (typeof row.contactNumber === 'number' ? row.contactNumber : Number.MAX_SAFE_INTEGER), {
@@ -77,32 +83,32 @@ export const ContactList: React.FC<ContactListProps> = ({
             cell: info => info.getValue(),
         }),
         columnHelper.accessor('name', {
-            header: 'Identity / Name',
+            header: 'Identidad / Nombre',
             cell: info => info.getValue(),
         }),
         columnHelper.accessor('email', {
-            header: 'Email Address',
+            header: 'Correo Electrónico',
             cell: info => info.getValue(),
         }),
         columnHelper.accessor('phone', {
-            header: 'Primary Phone',
+            header: 'Teléfono',
             cell: info => info.getValue(),
         }),
         columnHelper.accessor('source', {
-            header: 'Source',
+            header: 'Fuente',
             cell: info => info.getValue(),
         }),
         columnHelper.accessor('stage', {
-            header: 'Stage',
+            header: 'Etapa',
             cell: info => info.getValue(),
         }),
         columnHelper.accessor('tags', {
-            header: 'Tags',
+            header: 'Etiquetas',
             cell: info => info.getValue(),
         }),
         columnHelper.accessor(row => getTimeValue(row.createdAt) || getTimeValue(row.importedAt) || getTimeValue(row.lastUpdated) || 0, {
             id: 'created',
-            header: 'Created',
+            header: 'Creado',
             cell: info => info.getValue(),
         }),
     ];
@@ -173,7 +179,7 @@ export const ContactList: React.FC<ContactListProps> = ({
                         )}
 
                         <div className="truncate group cursor-pointer select-none" onClick={table.getColumn('name')?.getToggleSortingHandler()}>
-                            Identity / Name
+                            Identidad / Nombre
                             {{
                                 asc: <ArrowUp className="w-2 h-2 inline ml-1 text-blue-500" />,
                                 desc: <ArrowDown className="w-2 h-2 inline ml-1 text-blue-500" />,
@@ -183,36 +189,36 @@ export const ContactList: React.FC<ContactListProps> = ({
                         {!isChatOpen && (
                             <>
                                 <div className="truncate group cursor-pointer select-none" onClick={table.getColumn('email')?.getToggleSortingHandler()}>
-                                    Email Address
+                                    Correo Electrónico
                                     {{
                                         asc: <ArrowUp className="w-2 h-2 inline ml-1 text-blue-500" />,
                                         desc: <ArrowDown className="w-2 h-2 inline ml-1 text-blue-500" />,
                                     }[table.getColumn('email')?.getIsSorted() as string] ?? <ArrowUpDown className="w-2 h-2 inline ml-1 opacity-0 group-hover:opacity-100 transition-opacity" />}
                                 </div>
                                 <div className="truncate group cursor-pointer select-none" onClick={table.getColumn('phone')?.getToggleSortingHandler()}>
-                                    Primary Phone
+                                    Teléfono
                                     {{
                                         asc: <ArrowUp className="w-2 h-2 inline ml-1 text-blue-500" />,
                                         desc: <ArrowDown className="w-2 h-2 inline ml-1 text-blue-500" />,
                                     }[table.getColumn('phone')?.getIsSorted() as string] ?? <ArrowUpDown className="w-2 h-2 inline ml-1 opacity-0 group-hover:opacity-100 transition-opacity" />}
                                 </div>
                                 <div className="truncate text-center group cursor-pointer select-none" onClick={table.getColumn('source')?.getToggleSortingHandler()}>
-                                    Source
+                                    Fuente
                                     {{
                                         asc: <ArrowUp className="w-2 h-2 inline ml-1 text-blue-500" />,
                                         desc: <ArrowDown className="w-2 h-2 inline ml-1 text-blue-500" />,
                                     }[table.getColumn('source')?.getIsSorted() as string] ?? <ArrowUpDown className="w-2 h-2 inline ml-1 opacity-0 group-hover:opacity-100 transition-opacity" />}
                                 </div>
                                 <div className="truncate text-center group cursor-pointer select-none" onClick={table.getColumn('stage')?.getToggleSortingHandler()}>
-                                    Stage
+                                    Etapa
                                     {{
                                         asc: <ArrowUp className="w-2 h-2 inline ml-1 text-blue-500" />,
                                         desc: <ArrowDown className="w-2 h-2 inline ml-1 text-blue-500" />,
                                     }[table.getColumn('stage')?.getIsSorted() as string] ?? <ArrowUpDown className="w-2 h-2 inline ml-1 opacity-0 group-hover:opacity-100 transition-opacity" />}
                                 </div>
-                                <div className="truncate">Tags</div>
+                                <div className="truncate">Etiquetas</div>
                                 <div className="truncate group cursor-pointer select-none" onClick={table.getColumn('created')?.getToggleSortingHandler()}>
-                                    Created
+                                    Creado
                                     {{
                                         asc: <ArrowUp className="w-2 h-2 inline ml-1 text-blue-500" />,
                                         desc: <ArrowDown className="w-2 h-2 inline ml-1 text-blue-500" />,
@@ -220,7 +226,7 @@ export const ContactList: React.FC<ContactListProps> = ({
                                 </div>
                             </>
                         )}
-                        <div className="text-right pr-2">Actions</div>
+                        <div className="text-right pr-2">Acciones</div>
                     </div>
 
                     <div className="divide-y divide-white/[0.02]">
@@ -289,7 +295,7 @@ export const ContactList: React.FC<ContactListProps> = ({
                                                         contact.stage === 'In Progress' ? 'text-blue-500 bg-blue-500/10' :
                                                             'text-orange-500 bg-orange-500/10'
                                                 )}>
-                                                    {contact.stage}
+                                                    {STAGE_LABELS[contact.stage] || contact.stage || 'Prospección'}
                                                 </Badge>
                                             </div>
                                             <div className="flex flex-wrap gap-1 items-center">
@@ -313,15 +319,15 @@ export const ContactList: React.FC<ContactListProps> = ({
                                             </DropdownMenuTrigger>
                                             <DropdownMenuContent className="bg-neutral-900 border-neutral-800 text-white rounded-md shadow-2xl py-1">
                                                 <DropdownMenuItem onClick={() => { handleOpenDetails(contact); }} className="hover:bg-blue-600 rounded-sm cursor-pointer mx-1 text-xs font-medium uppercase tracking-wider py-2">
-                                                    <UserPlus className="w-3 h-3 mr-2" /> View Details
+                                                    <UserPlus className="w-3 h-3 mr-2" /> Ver Detalles
                                                 </DropdownMenuItem>
                                                 {!isChatOpen && (
                                                     <DropdownMenuItem onClick={() => handleContactClick(contact)} className="hover:bg-blue-600 rounded-sm cursor-pointer mx-1 text-xs font-medium uppercase tracking-wider py-2">
-                                                        <MessageSquare className="w-3 h-3 mr-2" /> Open Instance
+                                                        <MessageSquare className="w-3 h-3 mr-2" /> Abrir Chat
                                                     </DropdownMenuItem>
                                                 )}
                                                 <DropdownMenuItem onClick={() => { handleDeleteContact(contact.id) }} className="hover:bg-red-600 rounded-sm cursor-pointer mx-1 text-xs font-medium uppercase tracking-wider py-2 text-red-500 focus:text-white">
-                                                    <Trash2 className="w-3 h-3 mr-2" /> Purge Profile
+                                                    <Trash2 className="w-3 h-3 mr-2" /> Eliminar Perfil
                                                 </DropdownMenuItem>
                                             </DropdownMenuContent>
                                         </DropdownMenu>
@@ -336,7 +342,7 @@ export const ContactList: React.FC<ContactListProps> = ({
             {contacts.length === 0 && (
                 <div className="flex flex-col items-center justify-center py-32 text-neutral-400">
                     <Search className="w-16 h-16 mb-6 opacity-20" />
-                    <p className="text-xl font-medium tracking-tight">Zero matches detected.</p>
+                    <p className="text-xl font-medium tracking-tight">No se encontraron contactos.</p>
                 </div>
             )}
         </motion.div>

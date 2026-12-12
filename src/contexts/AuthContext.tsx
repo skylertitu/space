@@ -13,18 +13,6 @@ import { installApiAuthFetch } from '@/lib/installApiAuthFetch';
 // Debe instalarse a nivel de módulo: los hijos hacen fetch en sus efectos antes que este provider.
 installApiAuthFetch();
 
-export const DEMO_USER = {
-    uid: 'demo_user_elizmey',
-    email: 'admin@elizmey.local',
-    displayName: 'elizmey',
-    photoURL: '/assets/rai-logo-circular.png',
-    emailVerified: true,
-    isAnonymous: false,
-    providerData: [],
-    getIdToken: async () => 'demo_token_bypass',
-    getIdTokenResult: async () => ({ token: 'demo_token_bypass', claims: {}, authTime: '0', issuedAtTime: '0', expirationTime: '9999999999' }),
-} as unknown as User;
-
 interface AuthContextType {
     currentUser: User | null;
     loading: boolean;
@@ -58,16 +46,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     const pathname = usePathname();
 
     const loginDemo = () => {
-        try {
-            localStorage.setItem('elizmey_demo_mode', 'true');
-            localStorage.setItem('elizmey_active_entity', 'mensajeria');
-            localStorage.setItem('elizmey_active_entity_route', 'mensajeria');
-        } catch {}
-        setCurrentUser(DEMO_USER);
-        setActiveEntityState('mensajeria');
-        setActiveEntityRoute('mensajeria');
-        setIsDemo(true);
-        setLoading(false);
+        console.warn('[AuthContext] Demo auth bypass deshabilitado por seguridad.');
     };
 
     const logoutDemo = () => {

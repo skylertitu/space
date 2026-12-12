@@ -1,6 +1,7 @@
 'use client';
 import { motion, useInView } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
+import { useRouter } from 'next/navigation';
 
 type ShapeType = 'heart' | 'brackets' | 'circle' | null;
 
@@ -273,6 +274,7 @@ function GlobalParticles({ activeShape, mousePos, isVisible }: { activeShape: Sh
 }
 
 export function BracketsSection() {
+    const router = useRouter();
     const [hoveredSide, setHoveredSide] = useState<string | null>(null);
     const [centerPos, setCenterPos] = useState<{ x: number, y: number } | null>(null);
     const sectionRef = useRef<HTMLElement>(null);
@@ -282,29 +284,29 @@ export function BracketsSection() {
         { 
             key: 'customers', 
             shape: 'heart' as ShapeType, 
-            style: 'bg-zinc-800 text-white',
-            badge: "Global Customers",
-            title: "Premium Access",
-            subtitle: "Access to abundance and the premium treatment you deserve.",
-            btn: "Join the elite"
+            style: 'bg-zinc-800 text-white hover:bg-zinc-700',
+            badge: "Equipos de Atención",
+            title: "Respuestas Instantáneas",
+            subtitle: "Atiende cada consulta con empatía, historial completo y soporte 24/7.",
+            btn: "Activar bandeja"
         },
         { 
             key: 'builders', 
             shape: 'brackets' as ShapeType, 
-            style: 'bg-white text-black',
-            badge: "Builders and Freelancers",
-            title: "Elite Infrastructure",
-            subtitle: "Your talent deserves an infrastructure at its level.",
-            btn: "Start building"
+            style: 'bg-white text-black hover:bg-zinc-200',
+            badge: "Agencias y Creadores",
+            title: "Flujos a Medida",
+            subtitle: "Construye chatbots y automatizaciones avanzadas para múltiples entornos.",
+            btn: "Crear mi primer bot"
         },
         { 
             key: 'merchants', 
             shape: 'circle' as ShapeType, 
-            style: 'bg-white/10 text-white border border-white/10',
-            badge: "Merchants and Corporations",
-            title: "Global Market",
-            subtitle: "Transform how your company interacts with the global market.",
-            btn: "Scale now"
+            style: 'bg-white/10 text-white border border-white/15 hover:bg-white/15',
+            badge: "Empresas y Comercios",
+            title: "Escala tus Ventas",
+            subtitle: "Lanza difusiones segmentadas y convierte conversaciones en ingresos.",
+            btn: "Escalar ahora"
         }
     ];
 
@@ -361,8 +363,10 @@ export function BracketsSection() {
                             </p>
                             <div className="pt-4">
                                 <button 
+                                    type="button"
                                     suppressHydrationWarning
-                                    className={`${cat.style} px-7 py-2.5 rounded-full text-[11px] font-medium transition-all duration-300 hover:scale-105 active:scale-95 font-sans pointer-events-auto`}>
+                                    onClick={() => router.push('/login?register=true')}
+                                    className={`${cat.style} px-7 py-2.5 rounded-full text-xs font-medium transition-all duration-300 hover:scale-105 active:scale-95 font-sans pointer-events-auto cursor-pointer`}>
                                     {cat.btn}
                                 </button>
                             </div>

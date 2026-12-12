@@ -200,6 +200,9 @@ export default function ContactsPage() {
     const [currentView, setCurrentView] = useState<'all' | 'Prospecting' | 'In Progress' | 'Closed'>('all');
     const [isBulkTagOpen, setIsBulkTagOpen] = useState(false);
     const [bulkTagValue, setBulkTagValue] = useState('');
+    const [isSaveAudienceOpen, setIsSaveAudienceOpen] = useState(false);
+    const [audienceName, setAudienceName] = useState('');
+    const [isSavingAudience, setIsSavingAudience] = useState(false);
 
     // Handle client-side mounting and localStorage
     useEffect(() => {
@@ -232,13 +235,15 @@ export default function ContactsPage() {
     const [activeCard, setActiveCard] = useState<any>(null); // To pass to modal
 
     useEffect(() => {
-        const groupsQuery = query(collection(db, `${getTenantPath()}/kanban-groups`), orderBy("order", "asc"));
+        const tenantPath = getTenantPath();
+        if (!tenantPath) return;
+        const groupsQuery = query(collection(db, `${tenantPath}/kanban-groups`), orderBy("order", "asc"));
         const unsubscribe = onSnapshot(groupsQuery, (snapshot) => {
             const groupsFromDb = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id }));
             setGroups(groupsFromDb);
-        });
+        }, () => {});
         return () => unsubscribe();
-    }, []);
+    }, [currentUser?.uid, firestoreId]);
 
     useEffect(() => {
         const tenantPath = getTenantPath();
@@ -275,8 +280,13 @@ export default function ContactsPage() {
     }, [currentUser?.uid, firestoreId]);
 
     useEffect(() => {
+        const tenantPath = getTenantPath();
+        if (!tenantPath) {
+            setIsLoadingContacts(false);
+            return;
+        }
         setIsLoadingContacts(true);
-        const contactsQuery = query(collection(db, `${getTenantPath()}/contacts`));
+        const contactsQuery = query(collection(db, `${tenantPath}/contacts`));
         const unsubscribe = onSnapshot(contactsQuery, (snapshot) => {
             const allContacts = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
@@ -300,7 +310,7 @@ export default function ContactsPage() {
         });
 
         return () => unsubscribe();
-    }, []);
+    }, [currentUser?.uid, firestoreId]);
 
     // Helper to find card for contact
     const findCardForContact = (contact: any) => {
@@ -582,6 +592,68 @@ export default function ContactsPage() {
         return null;
     };
 
+    const parseCsvRows = (text: string): string[][] => {
+        const cleaned = text.replace(/^\uFEFF/, '');
+        const rows: string[][] = [];
+        let currentRow: string[] = [];
+        let currentCell = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < cleaned.length; i++) {
+            const ch = cleaned[i];
+            const next = cleaned[i + 1];
+            if (inQuotes) {
+                if (ch === '"' && next === '"') {
+                    currentCell += '"';
+                    i++;
+                } else if (ch === '"') {
+                    inQuotes = false;
+                } else {
+                    currentCell += ch;
+                }
+            } else {
+                if (ch === '"') {
+                    inQuotes = true;
+                } else if (ch === ',') {
+                    currentRow.push(currentCell);
+                    currentCell = '';
+                } else if (ch === '\r' && next === '\n') {
+                    currentRow.push(currentCell);
+                    rows.push(currentRow);
+                    currentRow = [];
+                    currentCell = '';
+                    i++;
+                } else if (ch === '\n' || ch === '\r') {
+                    currentRow.push(currentCell);
+                    rows.push(currentRow);
+                    currentRow = [];
+                    currentCell = '';
+                } else {
+                    currentCell += ch;
+                }
+            }
+        }
+        if (currentCell.length > 0 || currentRow.length > 0) {
+            currentRow.push(currentCell);
+            rows.push(currentRow);
+        }
+        return rows.filter(r => r.some(cell => cell.trim() !== ''));
+    };
+
+    const extractExcelCellValue = (val: any): any => {
+        if (val === null || val === undefined) return '';
+        if (val instanceof Date) return val.toISOString().split('T')[0];
+        if (typeof val === 'object') {
+            if ('result' in val && val.result !== undefined) return extractExcelCellValue(val.result);
+            if ('richText' in val && Array.isArray(val.richText)) {
+                return val.richText.map((rt: any) => rt.text || '').join('');
+            }
+            if ('text' in val && typeof val.text === 'string') return val.text;
+            if ('hyperlink' in val && typeof val.hyperlink === 'string') return val.text || val.hyperlink;
+        }
+        return val;
+    };
+
     const onImportDrop = async (acceptedFiles: File[]) => {
         const file = acceptedFiles[0];
         if (!file) return;
@@ -589,133 +661,151 @@ export default function ContactsPage() {
         setIsSyncing(true);
         setSyncStatus(`Procesando archivo...`);
 
-        const XLSX = await import('xlsx');
-        const reader = new FileReader();
-        reader.onload = async (e) => {
-            try {
-                const data = new Uint8Array(e.target?.result as ArrayBuffer);
-                const workbook = XLSX.read(data, { type: 'array' });
-                const firstSheetName = workbook.SheetNames[0];
-                const worksheet = workbook.Sheets[firstSheetName];
-                const jsonData: any[] = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+        try {
+            let jsonData: any[][] = [];
+            const lowerName = file.name.toLowerCase();
 
-                if (jsonData.length < 2) {
-                    setSyncStatus("❌ Error: El archivo está vacío.");
+            if (lowerName.endsWith('.csv') || file.type === 'text/csv') {
+                const text = await file.text();
+                jsonData = parseCsvRows(text);
+            } else {
+                const arrayBuffer = await file.arrayBuffer();
+                const ExcelJSModule = await import('exceljs');
+                const ExcelJS = ExcelJSModule.default || ExcelJSModule;
+                const workbook = new ExcelJS.Workbook();
+                await workbook.xlsx.load(arrayBuffer);
+                const worksheet = workbook.worksheets[0];
+
+                if (!worksheet) {
+                    setSyncStatus("❌ Error: El archivo no contiene hojas válidas.");
                     setIsSyncing(false);
                     return;
                 }
 
-                const rawHeaders = jsonData[0].map((h: any) => h ? h.toString().trim() : '');
-                const rows = jsonData.slice(1);
+                const maxCols = Math.max(worksheet.columnCount || 0, worksheet.actualColumnCount || 0);
+                worksheet.eachRow({ includeEmpty: false }, (row) => {
+                    const rowValues: any[] = [];
+                    for (let col = 1; col <= maxCols; col++) {
+                        rowValues.push(extractExcelCellValue(row.getCell(col).value));
+                    }
+                    if (rowValues.some(v => v !== '' && v !== null && v !== undefined)) {
+                        jsonData.push(rowValues);
+                    }
+                });
+            }
 
-                let importedCount = 0;
-                let skippedCount = 0;
+            if (jsonData.length < 2) {
+                setSyncStatus("❌ Error: El archivo está vacío.");
+                setIsSyncing(false);
+                return;
+            }
 
-                // Reserve a contiguous block of numeric IDs for this import batch.
-                // Skipped rows simply leave gaps, which is acceptable.
-                let numberCursor = await reserveContactNumbers(rows.length);
+            const rawHeaders = jsonData[0].map((h: any) => h ? h.toString().trim() : '');
+            const rows = jsonData.slice(1);
 
-                for (const row of rows) {
-                    if (!row || row.length === 0) continue;
+            let importedCount = 0;
+            let skippedCount = 0;
 
-                    const rowDataTemp: any = {};
-                    rawHeaders.forEach((header: string, index: number) => {
-                        if (header) rowDataTemp[header] = row[index] || '';
-                    });
+            // Reserve a contiguous block of numeric IDs for this import batch.
+            // Skipped rows simply leave gaps, which is acceptable.
+            let numberCursor = await reserveContactNumbers(rows.length);
 
-                    // Comprehensive & Heuristic Mapping Logic
-                    const mappedContact: any = JSON.parse(JSON.stringify(newContact));
-                    const extraData: any = {};
-                    // No need to track usedHeaders globally if we just iterate headers
+            for (const row of rows) {
+                if (!row || row.length === 0) continue;
 
-                    Object.keys(rowDataTemp).forEach(header => {
-                        const originalValue = rowDataTemp[header];
-                        if (!originalValue && originalValue !== 0) return; // Skip empty cells
+                const rowDataTemp: any = {};
+                rawHeaders.forEach((header: string, index: number) => {
+                    if (header) rowDataTemp[header] = row[index] || '';
+                });
 
-                        const matchedKey = findBestMatch(header);
-                        let isMapped = false;
+                // Comprehensive & Heuristic Mapping Logic
+                const mappedContact: any = JSON.parse(JSON.stringify(newContact));
+                const extraData: any = {};
 
-                        if (matchedKey) {
-                            // Smart Parse before assigning
-                            let finalValue = originalValue;
-                            const lowerKey = matchedKey.toLowerCase();
+                Object.keys(rowDataTemp).forEach(header => {
+                    const originalValue = rowDataTemp[header];
+                    if (!originalValue && originalValue !== 0) return; // Skip empty cells
 
-                            if (lowerKey.includes('date') || lowerKey.includes('birth') || lowerKey.includes('expiry') || lowerKey.includes('issued')) {
-                                finalValue = smartParseDate(originalValue);
-                            } else if (lowerKey.includes('salary') || lowerKey.includes('income') || lowerKey.includes('cost') || lowerKey.includes('price')) {
-                                finalValue = smartParseMoney(originalValue);
-                            }
+                    const matchedKey = findBestMatch(header);
+                    let isMapped = false;
 
-                            // Only assign if empty (handle duplicates priority: first come first serve)
-                            if (!mappedContact[matchedKey]) {
-                                mappedContact[matchedKey] = finalValue;
-                                isMapped = true;
-                            }
+                    if (matchedKey) {
+                        // Smart Parse before assigning
+                        let finalValue = originalValue;
+                        const lowerKey = matchedKey.toLowerCase();
+
+                        if (lowerKey.includes('date') || lowerKey.includes('birth') || lowerKey.includes('expiry') || lowerKey.includes('issued')) {
+                            finalValue = smartParseDate(originalValue);
+                        } else if (lowerKey.includes('salary') || lowerKey.includes('income') || lowerKey.includes('cost') || lowerKey.includes('price')) {
+                            finalValue = smartParseMoney(originalValue);
                         }
 
-                        // If not mapped (or field was already full), add to Extra Data
-                        if (!isMapped) {
-                            let uniqueHeader = header;
-                            let counter = 2;
-                            while (extraData[uniqueHeader]) {
-                                uniqueHeader = `${header} (${counter})`;
-                                counter++;
-                            }
-                            extraData[uniqueHeader] = originalValue;
-                        }
-                    });
-                    // Finalize contact data
-                    // Ensure the contact has standard names avoiding ghost records
-                    if (!mappedContact.name && !rowDataTemp.nombre && !rowDataTemp.name) {
-                        const hasPhone = (mappedContact.phone || '').toString().replace(/[^\d+]/g, '').length > 5;
-                        if (!hasPhone && !mappedContact.email) {
-                            // Do NOT save if there is no name, no phone, and no email
-                            continue;
+                        // Only assign if empty (handle duplicates priority: first come first serve)
+                        if (!mappedContact[matchedKey]) {
+                            mappedContact[matchedKey] = finalValue;
+                            isMapped = true;
                         }
                     }
-                    if (!mappedContact.name) mappedContact.name = rowDataTemp.name || rowDataTemp.nombre || 'Sin Nombre';
 
-                    // Normalize phone and check duplicates
-                    const phone = (mappedContact.phone || '').toString().replace(/[^\d+]/g, '');
-                    // Check if phone exists in DB (simple check)
-                    const isDuplicateInDB = contacts.some(c => c.phone && c.phone.replace(/[^\d+]/g, '') === phone);
+                    // If not mapped (or field was already full), add to Extra Data
+                    if (!isMapped) {
+                        let uniqueHeader = header;
+                        let counter = 2;
+                        while (extraData[uniqueHeader]) {
+                            uniqueHeader = `${header} (${counter})`;
+                            counter++;
+                        }
+                        extraData[uniqueHeader] = originalValue;
+                    }
+                });
 
-                    if (phone && isDuplicateInDB) {
-                        skippedCount++;
+                // Ensure the contact has standard names avoiding ghost records
+                if (!mappedContact.name && !rowDataTemp.nombre && !rowDataTemp.name) {
+                    const hasPhone = (mappedContact.phone || '').toString().replace(/[^\d+]/g, '').length > 5;
+                    if (!hasPhone && !mappedContact.email) {
                         continue;
                     }
+                }
+                if (!mappedContact.name) mappedContact.name = rowDataTemp.name || rowDataTemp.nombre || 'Sin Nombre';
 
-                    const contactId = Math.random().toString(36).substr(2, 9);
-                    const finalContact = {
-                        ...mappedContact,
-                        phone: phone,
-                        extraData: extraData,
-                        id: contactId,
-                        date: new Date().toISOString().split('T')[0],
-                        createdAt: serverTimestamp(),
-                        lastUpdated: serverTimestamp(),
-                        importedFrom: 'excel',
-                        clientId: generateClientId(),
-                        contactNumber: numberCursor++
-                    };
+                // Normalize phone and check duplicates
+                const phone = (mappedContact.phone || '').toString().replace(/[^\d+]/g, '');
+                const isDuplicateInDB = contacts.some(c => c.phone && c.phone.replace(/[^\d+]/g, '') === phone);
 
-                    await setDoc(doc(db, `${getTenantPath()}/contacts`, contactId), sanitizeData(finalContact));
-                    importedCount++;
+                if (phone && isDuplicateInDB) {
+                    skippedCount++;
+                    continue;
                 }
 
-                setSyncStatus(`✅ Importación: ${importedCount} añadidos, ${skippedCount} duplicados omitidos.`);
-                const querySnapshot = await getDocs(collection(db, `${getTenantPath()}/contacts`));
-                const allContacts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-                setContacts(processContacts(allContacts));
-                setTimeout(() => { setIsImportModalOpen(false); setSyncStatus(''); }, 2000);
-            } catch (err) {
-                console.error("Error parsing file:", err);
-                setSyncStatus("❌ Error al procesar el archivo.");
-            } finally {
-                setIsSyncing(false);
+                const contactId = Math.random().toString(36).substr(2, 9);
+                const finalContact = {
+                    ...mappedContact,
+                    phone: phone,
+                    extraData: extraData,
+                    id: contactId,
+                    date: new Date().toISOString().split('T')[0],
+                    createdAt: serverTimestamp(),
+                    lastUpdated: serverTimestamp(),
+                    importedFrom: lowerName.endsWith('.csv') ? 'csv' : 'excel',
+                    clientId: generateClientId(),
+                    contactNumber: numberCursor++
+                };
+
+                await setDoc(doc(db, `${getTenantPath()}/contacts`, contactId), sanitizeData(finalContact));
+                importedCount++;
             }
-        };
-        reader.readAsArrayBuffer(file);
+
+            setSyncStatus(`✅ Importación: ${importedCount} añadidos, ${skippedCount} duplicados omitidos.`);
+            const querySnapshot = await getDocs(collection(db, `${getTenantPath()}/contacts`));
+            const allContacts = querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+            setContacts(processContacts(allContacts));
+            setTimeout(() => { setIsImportModalOpen(false); setSyncStatus(''); }, 2000);
+        } catch (err) {
+            console.error("Error parsing file:", err);
+            setSyncStatus("❌ Error al procesar el archivo. Usa formato .xlsx o .csv válido.");
+        } finally {
+            setIsSyncing(false);
+        }
     };
     const handleSyncWhatsAppContacts = async () => {
         setIsSyncing(true);
@@ -1249,29 +1339,62 @@ export default function ContactsPage() {
                 return;
             }
 
-            const XLSX = await import('xlsx');
-            const rows = dataToExport.map(c => ({
-                ID: formatContactNumber(c),
-                'ID Interno': c.clientId || c.id || '',
-                Nombre: c.name || '',
-                Email: c.email || '',
-                'Teléfono': c.phone || '',
-                Fuente: c.source || '',
-                Etapa: c.stage || '',
-                Tags: Array.isArray(c.tags) ? c.tags.join(', ') : '',
-                Ciudad: c.city || '',
-                'País': c.country || '',
-                'Profesión': c.profession || '',
-                Pasaporte: c.passportNumber || c.passport || '',
-                Nacionalidad: c.nationality || '',
-                'Fecha de Creación': getDateString(c.createdAt) !== '---' ? getDateString(c.createdAt) : (c.date || ''),
-            }));
+            const ExcelJSModule = await import('exceljs');
+            const ExcelJS = ExcelJSModule.default || ExcelJSModule;
+            const workbook = new ExcelJS.Workbook();
+            const worksheet = workbook.addWorksheet('Contactos');
 
-            const worksheet = XLSX.utils.json_to_sheet(rows);
-            const workbook = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(workbook, worksheet, 'Contactos');
+            worksheet.columns = [
+                { header: 'ID', key: 'id', width: 14 },
+                { header: 'ID Interno', key: 'internalId', width: 16 },
+                { header: 'Nombre', key: 'name', width: 26 },
+                { header: 'Correo Electrónico', key: 'email', width: 28 },
+                { header: 'Teléfono', key: 'phone', width: 18 },
+                { header: 'Fuente', key: 'source', width: 16 },
+                { header: 'Etapa', key: 'stage', width: 16 },
+                { header: 'Etiquetas', key: 'tags', width: 24 },
+                { header: 'Ciudad', key: 'city', width: 18 },
+                { header: 'País', key: 'country', width: 18 },
+                { header: 'Profesión', key: 'profession', width: 20 },
+                { header: 'Pasaporte', key: 'passport', width: 18 },
+                { header: 'Nacionalidad', key: 'nationality', width: 18 },
+                { header: 'Fecha de Creación', key: 'createdAt', width: 18 },
+            ];
+
+            worksheet.getRow(1).font = { bold: true };
+
+            dataToExport.forEach(c => {
+                worksheet.addRow({
+                    id: formatContactNumber(c),
+                    internalId: c.clientId || c.id || '',
+                    name: c.name || '',
+                    email: c.email || '',
+                    phone: c.phone || '',
+                    source: c.source || '',
+                    stage: c.stage || '',
+                    tags: Array.isArray(c.tags) ? c.tags.join(', ') : '',
+                    city: c.city || '',
+                    country: c.country || '',
+                    profession: c.profession || '',
+                    passport: c.passportNumber || c.passport || '',
+                    nationality: c.nationality || '',
+                    createdAt: getDateString(c.createdAt) !== '---' ? getDateString(c.createdAt) : (c.date || ''),
+                });
+            });
+
+            const buffer = await workbook.xlsx.writeBuffer();
+            const blob = new Blob([buffer], {
+                type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
             const stamp = new Date().toISOString().split('T')[0];
-            XLSX.writeFile(workbook, `contactos_${stamp}.xlsx`);
+            link.href = url;
+            link.download = `contactos_${stamp}.xlsx`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
             toast.success(`${dataToExport.length} contactos exportados.`);
         } catch (e) {
             console.error('[CRM] Export error:', e);
@@ -1279,23 +1402,79 @@ export default function ContactsPage() {
         }
     };
 
-    const handleUpdateStage = (stage: string) => {
+    const handleUpdateStage = async (stage: string) => {
         if (!selectedContact) return;
-        setSelectedContact({ ...selectedContact, stage });
+        const updated = { ...selectedContact, stage };
+        setSelectedContact(updated);
+        setContacts(prev => prev.map(c => c.id === selectedContact.id ? updated : c));
+        setRawContacts(prev => prev.map(c => c.id === selectedContact.id ? updated : c));
+
+        const tenantPath = getTenantPath();
+        if (!tenantPath || !selectedContact.id) return;
+        try {
+            await updateDoc(doc(db, `${tenantPath}/contacts`, selectedContact.id), {
+                stage,
+                lastUpdated: serverTimestamp(),
+            });
+            toast.success('Etapa actualizada');
+        } catch (error) {
+            console.error('[CRM] Error updating stage:', error);
+            toast.error('No se pudo guardar la etapa.');
+        }
     };
 
-    const handleAddTag = () => {
-        if (!newTag || !selectedContact) return;
-        if (!selectedContact.tags.includes(newTag)) {
-            setSelectedContact({ ...selectedContact, tags: [...selectedContact.tags, newTag] });
+    const handleAddTag = async () => {
+        const tag = newTag.trim();
+        if (!tag || !selectedContact) return;
+        const currentTags = Array.isArray(selectedContact.tags) ? selectedContact.tags : [];
+        if (currentTags.includes(tag)) {
+            setNewTag('');
+            setIsAddingTag(false);
+            return;
         }
+        const nextTags = [...currentTags, tag];
+        const updated = { ...selectedContact, tags: nextTags };
+        setSelectedContact(updated);
+        setContacts(prev => prev.map(c => c.id === selectedContact.id ? updated : c));
+        setRawContacts(prev => prev.map(c => c.id === selectedContact.id ? updated : c));
         setNewTag('');
         setIsAddingTag(false);
+
+        const tenantPath = getTenantPath();
+        if (!tenantPath || !selectedContact.id) return;
+        try {
+            await updateDoc(doc(db, `${tenantPath}/contacts`, selectedContact.id), {
+                tags: nextTags,
+                lastUpdated: serverTimestamp(),
+            });
+            toast.success(`Etiqueta "${tag}" guardada`);
+        } catch (error) {
+            console.error('[CRM] Error adding tag:', error);
+            toast.error('No se pudo guardar la etiqueta.');
+        }
     };
 
-    const handleRemoveTag = (tagToRemove: string) => {
+    const handleRemoveTag = async (tagToRemove: string) => {
         if (!selectedContact) return;
-        setSelectedContact({ ...selectedContact, tags: selectedContact.tags.filter((t: string) => t !== tagToRemove) });
+        const currentTags = Array.isArray(selectedContact.tags) ? selectedContact.tags : [];
+        const nextTags = currentTags.filter((t: string) => t !== tagToRemove);
+        const updated = { ...selectedContact, tags: nextTags };
+        setSelectedContact(updated);
+        setContacts(prev => prev.map(c => c.id === selectedContact.id ? updated : c));
+        setRawContacts(prev => prev.map(c => c.id === selectedContact.id ? updated : c));
+
+        const tenantPath = getTenantPath();
+        if (!tenantPath || !selectedContact.id) return;
+        try {
+            await updateDoc(doc(db, `${tenantPath}/contacts`, selectedContact.id), {
+                tags: nextTags,
+                lastUpdated: serverTimestamp(),
+            });
+            toast.success(`Etiqueta "${tagToRemove}" eliminada`);
+        } catch (error) {
+            console.error('[CRM] Error removing tag:', error);
+            toast.error('No se pudo eliminar la etiqueta.');
+        }
     };
 
     // Navigation
@@ -1321,14 +1500,15 @@ export default function ContactsPage() {
             // Temporary Fallback: Create a mock card structure to allow modal to open
             // NOTE: Sending a message from here might require specific handling if ID doesn't exist in DB.
             const mockCard = {
-                id: contact.id, // Use contact ID temporarily? Or generate new?
-                contactName: contact.name,
-                contactNumber: contact.phone,
+                id: `temp-${contact.id}`,
+                contactName: contact.name || `${contact.firstName || ''} ${contact.lastName || ''}`.trim() || 'Sin nombre',
+                contactNumber: contact.phone || contact.metaSenderId || '',
+                metaSenderId: contact.metaSenderId || null,
+                crmId: contact.id,
                 email: contact.email,
-                groupId: groups[0]?.id, // Default to first group (usu. "New Leads")
+                groupId: groups[0]?.id,
                 messages: [],
                 notes: [],
-                // Indicate this is virtual/mock
                 isVirtual: true
             };
             setActiveCard(mockCard);
@@ -1339,7 +1519,7 @@ export default function ContactsPage() {
         }
     };
 
-    const handleSaveAudience = async () => {
+    const handleSaveAudience = () => {
         const tenantPath = getTenantPath();
         if (!tenantPath) return;
         const stages = selectedStages.length > 0 ? selectedStages : (currentView !== 'all' ? [currentView] : []);
@@ -1347,21 +1527,33 @@ export default function ContactsPage() {
             toast.error('Elige una etapa, una fuente o una etiqueta para guardar la audiencia.');
             return;
         }
-        const name = window.prompt('Nombre de la audiencia');
-        if (!name?.trim()) return;
+        setAudienceName('');
+        setIsSaveAudienceOpen(true);
+    };
+
+    const confirmSaveAudience = async () => {
+        const tenantPath = getTenantPath();
+        const trimmedName = audienceName.trim();
+        if (!tenantPath || !trimmedName) return;
+        const stages = selectedStages.length > 0 ? selectedStages : (currentView !== 'all' ? [currentView] : []);
+        setIsSavingAudience(true);
         try {
             await addDoc(collection(db, `${tenantPath}/audiences`), {
-                name: name.trim(),
+                name: trimmedName,
                 tags: selectedTags,
                 stages,
                 sources: selectedSources,
                 createdAt: serverTimestamp(),
             });
-            toast.success('Audiencia guardada. Ya se puede elegir en una campaña.');
+            toast.success(`Audiencia "${trimmedName}" guardada. Ya se puede elegir en una campaña.`);
+            setIsSaveAudienceOpen(false);
+            setAudienceName('');
             setIsFilterOpen(false);
         } catch (error) {
             console.error('[CRM] save audience', error);
             toast.error('No se pudo guardar la audiencia.');
+        } finally {
+            setIsSavingAudience(false);
         }
     };
 
@@ -1402,34 +1594,7 @@ export default function ContactsPage() {
 
 
             <div className="flex-1 flex flex-col min-w-0 bg-[#050505]">
-                {/* Enterprise Header Bar (Metrics) */}
-                <div className="min-h-16 border-b border-white/5 bg-black/50 backdrop-blur-md flex items-center justify-between px-4 sm:px-8 z-20 shrink-0 overflow-x-auto no-scrollbar">
-                    <div className="flex items-center gap-4 sm:gap-8 min-w-max py-4 sm:py-0">
-                        <div className="flex flex-col">
-                            <span className="text-[9px] sm:text-[10px] font-medium text-neutral-500 uppercase tracking-widest">Total Database</span>
-                            <span className="text-lg sm:text-xl font-medium text-white">{contacts.length}</span>
-                        </div>
-                        <div className="h-8 w-px bg-white/10" />
-                        <div className="flex flex-col">
-                            <span className="text-[9px] sm:text-[10px] font-medium text-neutral-500 uppercase tracking-widest">Active Leads</span>
-                            <span className="text-lg sm:text-xl font-medium text-blue-500">{contacts.filter(c => c.stage === 'In Progress').length}</span>
-                        </div>
-                        <div className="h-8 w-px bg-white/10" />
-                        <div className="flex flex-col">
-                            <span className="text-[9px] sm:text-[10px] font-medium text-neutral-500 uppercase tracking-widest">Conversion</span>
-                            <span className="text-lg sm:text-xl font-medium text-emerald-500">{contacts.length > 0 ? Math.round((contacts.filter(c => c.stage === 'Closed').length / contacts.length) * 100) : 0}%</span>
-                        </div>
-                    </div>
-
-                    <div className="hidden sm:flex items-center gap-3">
-                        <div className="px-3 py-1.5 rounded-md bg-neutral-900 border border-neutral-800 flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                            <span className="text-[10px] font-medium text-neutral-400 uppercase tracking-wider">System Live</span>
-                        </div>
-                    </div>
-                </div>
-
-                <main className="flex-1 overflow-y-auto scrollbar-hide custom-scrollbar p-4 sm:p-8 space-y-6 sm:space-y-8">
+                <main className="flex-1 overflow-y-auto scrollbar-hide custom-scrollbar px-4 sm:px-8 pt-3 sm:pt-4 pb-6 space-y-4">
                     <ContactHeader
                         isChatOpen={isChatOpen}
                         handleSynckambanContacts={handleSyncWhatsAppContacts}
@@ -1446,6 +1611,9 @@ export default function ContactsPage() {
                         handleExport={handleExport}
                         selectedCount={selectedContactIds.length}
                         filteredCount={filteredContacts.length}
+                        totalCount={contacts.length}
+                        activeLeadsCount={contacts.filter(c => c.stage === 'In Progress').length}
+                        conversionRate={contacts.length > 0 ? Math.round((contacts.filter(c => c.stage === 'Closed').length / contacts.length) * 100) : 0}
                     />
 
                     {syncStatus && (
@@ -1501,7 +1669,7 @@ export default function ContactsPage() {
                         <div className="flex items-center justify-center py-20">
                             <div className="text-center">
                                 <RefreshCw className="w-10 h-10 text-neutral-700 animate-spin mx-auto mb-4" />
-                                <p className="text-neutral-500 font-medium text-xs uppercase tracking-widest">Consulting Core Database...</p>
+                                <p className="text-neutral-500 font-medium text-xs uppercase tracking-widest">Cargando base de contactos...</p>
                             </div>
                         </div>
                     ) : (
@@ -1548,28 +1716,29 @@ export default function ContactsPage() {
             </div>
 
             <ConversationModal
-                key={selectedContact?.id || 'no-contact'}
+                key={activeCard?.id || selectedContact?.id || 'no-contact'}
                 isOpen={isChatOpen}
                 onClose={() => setIsChatOpen(false)}
-                card={selectedContact ? {
-                    id: `temp-${selectedContact.id}`, // Temporary ID until real Kanban card is found
+                card={activeCard || (selectedContact ? {
+                    id: `temp-${selectedContact.id}`,
                     contactName: selectedContact.name || `${selectedContact.firstName || ''} ${selectedContact.lastName || ''}`.trim() || 'Sin nombre',
                     contactNumber: selectedContact.phone || selectedContact.metaSenderId || '',
                     metaSenderId: selectedContact.metaSenderId || null,
                     crmId: selectedContact.id,
-                } : null}
-                groups={[]}
+                    groupId: groups[0]?.id,
+                } : null)}
+                groups={groups}
                 allConversations={contacts.map(c => ({ id: c.id, contactName: c.name, contactNumber: c.phone }))}
                 onSelectConversation={(partial) => {
                     const fullContact = contacts.find(c => c.id === partial.id);
                     if (fullContact) {
-                        setSelectedContact(fullContact);
+                        handleContactClick(fullContact);
                     }
                 }}
                 isGlobalContact={true}
                 stats={{
                     totalConversations: contacts.length,
-                    totalGroups: 0
+                    totalGroups: groups.length
                 }}
                 hideInternalTray={false}
                 hideSidebar={true}
@@ -1619,6 +1788,60 @@ export default function ContactsPage() {
                 }
                 itemCount={deleteTarget.type === 'bulk' ? selectedContactIds.length : 1}
             />
+
+            <Dialog open={isSaveAudienceOpen} onOpenChange={setIsSaveAudienceOpen}>
+                <DialogContent className="bg-[#0a0a0a] border-white/10 text-white sm:max-w-md rounded-2xl p-6 backdrop-blur-3xl">
+                    <DialogHeader>
+                        <DialogTitle className="text-lg font-semibold tracking-tight text-white">Guardar Audiencia</DialogTitle>
+                        <DialogDescription className="text-neutral-400 text-sm">
+                            Asigna un nombre a este segmento ({filteredContacts.length} contactos) para reutilizarlo en tus campañas de difusión.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="py-4 space-y-3">
+                        <Input
+                            autoFocus
+                            value={audienceName}
+                            onChange={(e) => setAudienceName(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === 'Enter' && audienceName.trim() && !isSavingAudience) {
+                                    confirmSaveAudience();
+                                }
+                            }}
+                            placeholder="Ej. Leads activos WhatsApp..."
+                            className="h-11 bg-white/5 border-white/10 rounded-xl px-4 text-sm text-white placeholder:text-neutral-500"
+                        />
+                        <div className="flex flex-wrap gap-1.5 text-[10px]">
+                            {(selectedStages.length > 0 ? selectedStages : (currentView !== 'all' ? [currentView] : [])).map((st) => (
+                                <Badge key={st} variant="outline" className="bg-blue-500/10 border-blue-500/30 text-blue-300">
+                                    Etapa: {st === 'Prospecting' ? 'Prospección' : st === 'In Progress' ? 'En Progreso' : st === 'Closed' ? 'Cerrado' : st}
+                                </Badge>
+                            ))}
+                            {selectedSources.map((src) => (
+                                <Badge key={src} variant="outline" className="bg-emerald-500/10 border-emerald-500/30 text-emerald-300">
+                                    Fuente: {src}
+                                </Badge>
+                            ))}
+                            {selectedTags.map((tag) => (
+                                <Badge key={tag} variant="outline" className="bg-purple-500/10 border-purple-500/30 text-purple-300">
+                                    #{tag}
+                                </Badge>
+                            ))}
+                        </div>
+                    </div>
+                    <DialogFooter className="flex flex-col sm:flex-row gap-2">
+                        <Button variant="ghost" onClick={() => setIsSaveAudienceOpen(false)} className="text-neutral-400 hover:text-white rounded-xl px-5 w-full sm:w-auto">
+                            Cancelar
+                        </Button>
+                        <Button
+                            onClick={confirmSaveAudience}
+                            disabled={!audienceName.trim() || isSavingAudience}
+                            className="bg-blue-600 hover:bg-blue-500 px-6 rounded-xl font-semibold shadow-lg shadow-blue-600/20 w-full sm:w-auto text-xs disabled:opacity-40"
+                        >
+                            {isSavingAudience ? 'Guardando...' : 'Guardar Audiencia'}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={isBulkTagOpen} onOpenChange={setIsBulkTagOpen}>
                 <DialogContent className="bg-[#0a0a0a] border-white/5 text-white sm:max-w-md rounded-[2rem] p-6 backdrop-blur-3xl">

@@ -1,6 +1,7 @@
 import type { Edge, Node } from 'reactflow';
 import { WHATSAPP_BUTTON_TITLE_MAX } from '@/lib/flowRouting';
-import { callGeminiText, extractJsonFromModelText } from './callGeminiJson';
+import { callLucyText, extractJsonFromLucyText } from '@/lib/lucy/client';
+import type { LucyConfig } from '@/lib/lucy/config';
 import { layoutFlow } from './layoutFlow';
 import {
     detectFlowEditMode,
@@ -24,7 +25,7 @@ export type GeneratedFlow = {
 };
 
 export type GenerateFlowOptions = {
-    apiKey: string;
+    lucyConfig: LucyConfig;
     script: string;
     mode?: FlowEditMode;
     currentNodes?: Node[];
@@ -263,13 +264,15 @@ export function normalizeGeneratedFlow(raw: unknown, options?: { allowStart?: bo
     return { nodes, edges };
 }
 
-async function callModel(prompt: string, apiKey: string) {
-    const rawText = await callGeminiText(prompt, apiKey, {
+async function callModel(prompt: string, lucyConfig: LucyConfig) {
+    const rawText = await callLucyText(prompt, lucyConfig, {
+        systemPrompt: 'Eres Lucy, la inteligencia artificial oficial de elizmey. Responde únicamente con JSON válido.',
         timeoutMs: 60_000,
         temperature: 0.25,
-        maxOutputTokens: 8192,
+        maxTokens: 8192,
+        responseFormat: 'json',
     });
-    return extractJsonFromModelText(rawText);
+    return extractJsonFromLucyText(rawText);
 }
 
 export async function generateFlowFromText(options: GenerateFlowOptions): Promise<{
@@ -277,7 +280,7 @@ export async function generateFlowFromText(options: GenerateFlowOptions): Promis
     mode: FlowEditMode;
 }> {
     const {
-        apiKey,
+        lucyConfig,
         script,
         currentNodes = [],
         currentEdges = [],
@@ -289,7 +292,7 @@ export async function generateFlowFromText(options: GenerateFlowOptions): Promis
     const mode = options.mode || detectFlowEditMode(script, hasSelection);
 
     if (mode === 'full' || !hasSelection || !selectedNodeId) {
-        const parsed = await callModel(buildFullPrompt(script), apiKey);
+        const parsed = await callModel(buildFullPrompt(script), lucyConfig);
         const normalized = normalizeGeneratedFlow(parsed, { allowStart: true });
         return {
             flow: layoutFlow(normalized.nodes, normalized.edges, 'LR'),
@@ -325,7 +328,7 @@ export async function generateFlowFromText(options: GenerateFlowOptions): Promis
             },
             flowSummary,
         }),
-        apiKey
+        lucyConfig
     );
 
     const fragment = normalizeGeneratedFlow(parsed, { allowStart: false });

@@ -22,13 +22,13 @@ export const metadata: Metadata = {
   description: "Plataforma de automatización de mensajería, chatbots y difusiones masivas omnicanal.",
   icons: {
     icon: [
-      { url: "/assets/favicon-32.png", sizes: "32x32", type: "image/png" },
-      { url: "/assets/favicon-64.png", sizes: "64x64", type: "image/png" },
-      { url: "/assets/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/assets/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/assets/orion-icon.svg?v=2", type: "image/svg+xml" },
+      { url: "/assets/orion-favicon-32.png?v=2", sizes: "32x32", type: "image/png" },
+      { url: "/assets/orion-favicon-64.png?v=2", sizes: "64x64", type: "image/png" },
+      { url: "/assets/orion-icon-192.png?v=2", sizes: "192x192", type: "image/png" },
     ],
-    apple: { url: "/assets/icon-192.png", sizes: "180x180", type: "image/png" },
-    shortcut: "/favicon.ico",
+    apple: { url: "/assets/orion-icon-192.png?v=2", sizes: "180x180", type: "image/png" },
+    shortcut: "/favicon.ico?v=2",
   }
 };
 
@@ -45,7 +45,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es" suppressHydrationWarning>
+    <html lang="es" className="dark" suppressHydrationWarning>
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
@@ -74,7 +74,7 @@ export default function RootLayout({
             window.fbAsyncInit = function() {
               const appId = '${process.env.NEXT_PUBLIC_META_APP_ID}';
               
-              if (!appId || appId === 'undefined') {
+              if (!appId || appId === 'undefined' || appId.startsWith('your_')) {
                 console.warn('🚀 [ELIZMEY META SDK]: NEXT_PUBLIC_META_APP_ID no configurado.');
                 return;
               }

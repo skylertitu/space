@@ -1,6 +1,6 @@
 import React from 'react';
 
-export type Category = 'All' | 'Business Messaging' | 'Social Media' | 'Live Chat' | 'Payments' | 'SMS' | 'Email' | 'SI';
+export type Category = 'All' | 'Business Messaging' | 'Social Media' | 'Live Chat' | 'Payments' | 'SMS' | 'Email' | 'IA';
 
 export interface Integration {
     id: string;
@@ -49,21 +49,23 @@ export const GmailIcon = ({ className = "w-10 h-10" }: { className?: string }) =
     </svg>
 );
 
-export const GeminiIcon = ({ className = "w-10 h-10" }: { className?: string }) => (
+export const LucyIcon = ({ className = "w-10 h-10" }: { className?: string }) => (
     <svg viewBox="0 0 24 24" className={className} xmlns="http://www.w3.org/2000/svg">
         <defs>
-            <linearGradient id="geminiGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" stopColor="#4285F4" />
-                <stop offset="50%" stopColor="#9B72CB" />
-                <stop offset="100%" stopColor="#D96570" />
+            <linearGradient id="lucyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stopColor="#60A5FA" />
+                <stop offset="50%" stopColor="#818CF8" />
+                <stop offset="100%" stopColor="#3B82F6" />
             </linearGradient>
         </defs>
         <path
-            fill="url(#geminiGrad)"
+            fill="url(#lucyGrad)"
             d="M12 2l1.5 6.5L20 10l-6.5 1.5L12 18l-1.5-6.5L4 10l6.5-1.5L12 2zm7 11l.8 3.2L23 17l-3.2.8L19 21l-.8-3.2L15 17l3.2-.8L19 13zM5 14l.6 2.4L8 17l-2.4.6L5 20l-.6-2.4L2 17l2.4-.6L5 14z"
         />
     </svg>
 );
+
+export const GeminiIcon = LucyIcon;
 
 export const StripeIcon = ({ className = "w-10 h-10" }: { className?: string }) => (
     <svg viewBox="0 0 24 24" className={className} xmlns="http://www.w3.org/2000/svg">
@@ -139,14 +141,14 @@ export const INTEGRATIONS: Integration[] = [
         color: '#635BFF'
     },
     {
-        id: 'gemini',
-        name: 'Google Gemini',
-        description: 'API key de Google AI Studio por entidad. Potencia Humanizar en flujos de chatbots y otras capacidades de SI del tenant.',
-        icon: <GeminiIcon />,
-        category: 'SI',
+        id: 'lucy',
+        name: 'Lucy IA',
+        description: 'Motor de inteligencia artificial oficial de elizmey. Potencia chatbots, creador de flujos, humanización de mensajes y asistente global.',
+        icon: <LucyIcon />,
+        category: 'IA',
         popular: true,
-        color: '#4285F4'
+        color: '#60A5FA'
     }
 ];
 
-export const CATEGORIES: Category[] = ['All', 'Business Messaging', 'Social Media', 'Email', 'Payments', 'SI'];
+export const CATEGORIES: Category[] = ['All', 'Business Messaging', 'Social Media', 'Email', 'Payments', 'IA'];

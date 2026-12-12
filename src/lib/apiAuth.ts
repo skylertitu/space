@@ -64,9 +64,6 @@ export async function guardApi(req: Request): Promise<NextResponse | null> {
     let violation: { status: 401 | 403; code: string; message: string } | null = null;
 
     const token = bearerToken(req);
-    if (token === 'demo_token_bypass') {
-        return null;
-    }
     if (!token) {
         violation = { status: 401, code: 'no-token', message: 'Autenticación requerida.' };
     } else {

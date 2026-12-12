@@ -199,28 +199,22 @@ export const ChatInput = ({
                             </button>
                             {showModelDropdown && (
                                 <div className="absolute bottom-full left-0 mb-3 w-64 bg-[#18181b] border border-[#27272a] rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.5)] py-1 z-[100] animate-in fade-in slide-in-from-bottom-2">
-                                    <div className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase tracking-wider border-b border-[#27272a]">Modelos Disponibles</div>
+                                    <div className="px-3 py-2 text-[10px] font-semibold text-gray-500 uppercase tracking-wider border-b border-[#27272a]">Modelos Lucy IA</div>
                                     {[
-                                        { id: 'Multi-AI (Consensus)', label: 'Multi-SI (Consensus)', disabled: true },
-                                        { id: 'Gemini 3.0 (Preview)', label: 'Gemini 3.0 (Preview) 🚀' },
-                                        { id: 'Gemini 2.0 Flash', label: 'Gemini 2.0 Flash' },
-                                        { id: 'Gemini 2.0 Pro', label: 'Gemini 2.0 Pro' },
-                                        { id: 'Gemini 1.5 Flash', label: 'Gemini 1.5 Flash ⭐' },
-                                        { id: 'Gemini 1.5 Pro', label: 'Gemini 1.5 Pro ⭐' },
-                                        { id: 'Claude 3.5 Sonnet', label: 'Claude 3.5 Sonnet', disabled: true },
-                                        { id: 'GPT-4o', label: 'GPT-4o', disabled: true },
+                                        { id: 'Lucy Pro', label: 'Lucy Pro 🚀' },
+                                        { id: 'Lucy Core', label: 'Lucy Core ⭐' },
+                                        { id: 'Lucy Flash', label: 'Lucy Flash ⚡' },
+                                        { id: 'Lucy Auto', label: 'Lucy Auto' },
                                     ].map(m => (
                                         <button
                                             key={m.id}
-                                            disabled={m.disabled}
                                             onClick={() => { setSelectedModel(m.id); setShowModelDropdown(false); }}
-                                            className={`w-full text-left px-3 py-2 text-xs transition-colors flex items-center justify-between ${m.disabled ? 'opacity-30 cursor-not-allowed grayscale' : 'hover:bg-[#27272a]'} ${selectedModel === m.id ? 'text-blue-400 bg-blue-400/5' : 'text-gray-300'}`}
+                                            className={`w-full text-left px-3 py-2 text-xs transition-colors flex items-center justify-between hover:bg-[#27272a] ${selectedModel === m.id ? 'text-blue-400 bg-blue-400/5' : 'text-gray-300'}`}
                                         >
                                             <div className="flex items-center gap-2">
                                                 <Sparkles className={`w-3.5 h-3.5 ${selectedModel === m.id ? 'text-blue-400' : 'text-gray-500'}`} />
                                                 <div className="flex flex-col">
                                                     <span className="font-medium">{m.label}</span>
-                                                    {m.disabled && <span className="text-[8px] text-red-500 font-bold uppercase tracking-widest">Requiere Llave</span>}
                                                 </div>
                                             </div>
                                             {selectedModel === m.id && <div className="w-1 h-1 rounded-full bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,1)]"></div>}

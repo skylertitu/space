@@ -3,38 +3,38 @@ import { motion } from 'framer-motion';
 import { InfoSection } from './InfoSection';
 
 export function PhilosophySection() {
-    const items = [
-        { 
-            title: "Borderless", 
-            desc: "A tool for the entrepreneur in the US, the professional in Latin America, and anyone in the Americas seeking to thrive." 
-        },
-        { 
-            title: "Backing and Stability", 
-            desc: "Built on Solana's ultra-fast infrastructure, Luxor integrates digital dollar efficiency so the global economy reaches every corner." 
-        },
-        { 
-            title: "For All Generations", 
-            desc: "From digital natives to those looking to modernize centuries-old businesses. Luxor is easy, accessible, and universal." 
-        },
-    ];
+  const items = [
+    {
+      title: 'Conecta tus canales oficiales',
+      desc: 'Vincula WhatsApp Cloud API, Telegram, Instagram y Facebook Messenger en minutos sin configuraciones complejas.',
+    },
+    {
+      title: 'Diseña flujos visuales sin código',
+      desc: 'Crea bots de bienvenida, calificación de prospectos y respuestas automáticas adaptadas a tu negocio.',
+    },
+    {
+      title: 'Escala con métricas en tiempo real',
+      desc: 'Visualiza tasas de respuesta, conversaciones activas y rendimiento de campañas desde tu panel de métricas.',
+    },
+  ];
 
-    return (
-        <motion.div
-            initial={{ opacity: 0, scale: 0.85, y: 40 }}
-            whileInView={{ opacity: 1, scale: 1, y: 0 }}
-            viewport={{ once: true, margin: "-100px" }}
-            transition={{ duration: 0.8, type: "spring", bounce: 0.4 }}
-        >
-            <InfoSection 
-                title="Our Philosophy: The Hemisphere of Abundance"
-                subtitle="Born to innovate, elizmey aligns with the values of technological transformation. We believe abundance is not awaited, it is created."
-                items={items}
-                imageSrc="/assets/rai-logo-circular.png"
-                imageClassName="object-contain p-12"
-                imageRight={false}
-                gradient="from-orange-500/20 via-red-500/10 to-transparent"
-            />
-        </motion.div>
-    );
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 30 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true, margin: '-80px' }}
+      transition={{ duration: 0.7, ease: 'easeOut' }}
+    >
+      <InfoSection
+        id="como-funciona"
+        title="Del primer mensaje al cierre automático"
+        subtitle="Deja de responder manualmente las mismas preguntas y enfoca a tu equipo en las conversaciones que generan ingresos."
+        items={items}
+        imageSrc="/assets/elizmey-circle.png"
+        imageClassName="object-contain p-10 md:p-14"
+        imageRight={false}
+        gradient="from-purple-500/20 via-blue-500/10 to-transparent"
+      />
+    </motion.div>
+  );
 }
-

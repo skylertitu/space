@@ -2,38 +2,39 @@
 import { InfoSection } from './InfoSection';
 
 export function InnovationSection() {
-    const items = [
-        { 
-            title: "Exclusive Discounts", 
-            desc: "Pay for business and personal administration services with direct benefits." 
-        },
-        { 
-            title: "Access to Experiences", 
-            desc: "Your LXR balance is your ticket to events, advanced tools, and premium ecosystem features." 
-        },
-        { 
-            title: "Savings on Consumption", 
-            desc: "Get perks at partner merchants, from coffee shops to technology, through our payment gateway." 
-        },
-        { 
-            title: "Active Governance", 
-            desc: "Participate in the development of new features. Your voice helps decide where the engine grows." 
-        },
-    ];
+  const items = [
+    {
+      title: 'Bandeja Omnicanal Unificada',
+      desc: 'Centraliza conversaciones de WhatsApp, Instagram, Messenger y Telegram en una sola vista con asignación de agentes.',
+    },
+    {
+      title: 'Chatbots Inteligentes 24/7',
+      desc: 'Diseña árboles de decisión, respuestas automáticas con IA y prueba tus flujos en tiempo real con el simulador integrado.',
+    },
+    {
+      title: 'Difusiones Masivas Programadas',
+      desc: 'Envía campañas segmentadas con plantillas oficiales de Meta y realiza seguimiento de entregas y respuestas.',
+    },
+    {
+      title: 'Audiencias y CRM Integrado',
+      desc: 'Organiza cada contacto con etiquetas, historial de interacciones y filtros avanzados para acelerar tus cierres.',
+    },
+  ];
 
-    return (
-        <InfoSection 
-            title="What exactly is elizmey?"
-            subtitle="elizmey is an intelligent infrastructure designed to act as a unified command center. It is the bridge between strategy and operational execution, evolving with your business."
-            description="By using elizmey, you gain superpowers within our network:"
-            items={items}
-            imageSrc="/assets/rai-logo-circular.png"
-            imageClassName="object-contain p-12"
-            showButton={true}
-            buttonText="Watch the movie"
-            imageRight={true}
-            gradient="from-blue-600/30 via-purple-500/10 to-transparent"
-        />
-    );
+  return (
+    <InfoSection
+      id="modulos"
+      title="¿Qué es exactamente elizmey?"
+      subtitle="elizmey es el centro de mando inteligente diseñado para automatizar toda tu mensajería comercial, atención al cliente y campañas masivas."
+      description="Conecta tus canales y activa todos los módulos desde un único entorno:"
+      items={items}
+      imageSrc="/assets/rai-logo-circular.png"
+      imageClassName="object-contain p-10 md:p-14"
+      showButton={true}
+      buttonText="Probar la plataforma"
+      buttonHref="/login?register=true"
+      imageRight={true}
+      gradient="from-blue-600/30 via-indigo-500/15 to-transparent"
+    />
+  );
 }
-

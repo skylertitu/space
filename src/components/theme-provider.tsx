@@ -1,39 +1,33 @@
 "use client"
 
 import * as React from "react"
-import { ThemeProvider as NextThemesProvider } from "next-themes"
-import { type ComponentProps } from "react"
 
-let isConsolePatched = false;
-
-function patchConsoleErrorOnce() {
-  if (isConsolePatched || typeof window === 'undefined' || process.env.NODE_ENV !== 'development') {
-    return;
-  }
-  isConsolePatched = true;
-  const orig = console.error;
-  console.error = (...args: any[]) => {
-    const argStr = args.map(a => String(a)).join(' ');
-    if (
-      argStr.includes('Encountered a script tag') ||
-      argStr.includes('429') ||
-      argStr.includes('Jupiter') ||
-      argStr.includes('Retrying') ||
-      argStr.includes('price')
-    ) {
-      return;
-    }
-    orig.apply(console, args);
-  };
+export interface ThemeProviderProps {
+  children: React.ReactNode
+  attribute?: string
+  defaultTheme?: string
+  enableSystem?: boolean
+  disableTransitionOnChange?: boolean
+  forcedTheme?: string
 }
 
-export function ThemeProvider({ 
-  children, 
-  ...props 
-}: ComponentProps<typeof NextThemesProvider>) {
+/**
+ * React 19 / Next.js 16 compatible ThemeProvider.
+ * Avoids injecting an inline <script> inside React components (which triggers
+ * React 19's "Encountered a script tag while rendering React component" error).
+ */
+export function ThemeProvider({
+  children,
+  defaultTheme = "dark",
+  forcedTheme,
+}: ThemeProviderProps) {
   React.useEffect(() => {
-    patchConsoleErrorOnce();
-  }, []);
+    const root = document.documentElement
+    const theme = forcedTheme || defaultTheme || "dark"
+    root.classList.remove("light", "dark")
+    root.classList.add(theme === "light" ? "light" : "dark")
+    root.style.colorScheme = theme === "light" ? "light" : "dark"
+  }, [defaultTheme, forcedTheme])
 
-  return <NextThemesProvider {...props}>{children}</NextThemesProvider>
+  return <>{children}</>
 }

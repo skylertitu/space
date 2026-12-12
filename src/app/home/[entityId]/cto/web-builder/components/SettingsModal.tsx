@@ -349,7 +349,7 @@ export const SettingsModal = ({
                     <section className="space-y-3 pt-4 border-t border-[#1a1a1a]">
                         <div className="flex items-center justify-between">
                             <div className="flex items-center gap-2 text-xs font-bold text-gray-400 uppercase tracking-widest">
-                                <Search className="w-3.5 h-3.5" /> SI Engine (Gemini / Vertex AI)
+                                <Search className="w-3.5 h-3.5" /> Motor IA (Lucy IA)
                             </div>
                             {initialApiKey && (
                                 <span className="flex items-center gap-1.5 text-[10px] font-bold text-green-400 bg-green-400/5 px-2 py-0.5 rounded-full border border-green-500/10">
@@ -361,7 +361,7 @@ export const SettingsModal = ({
                         <div className="p-4 bg-[#0c0c0e] border border-[#222] rounded-xl space-y-4">
                             <div className="space-y-1.5">
                                 <div className="flex items-center justify-between">
-                                    <label className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Gemini API Key</label>
+                                    <label className="text-[10px] text-gray-500 font-bold uppercase tracking-widest">Lucy API Key</label>
                                     <button 
                                         onClick={() => setShowAiKey(!showAiKey)}
                                         className="text-[9px] text-blue-400 hover:text-blue-300 font-bold uppercase tracking-widest"
@@ -373,7 +373,7 @@ export const SettingsModal = ({
                                     type={showAiKey ? "text" : "password"}
                                     value={aiKey}
                                     onChange={e => setAiKey(e.target.value)}
-                                    placeholder="Ingresa tu Gemini API Key..."
+                                    placeholder="Ingresa tu Lucy API Key..."
                                     className="w-full bg-[#09090b] border border-[#333] rounded-lg px-3 py-2 text-xs text-white placeholder-gray-700 outline-none focus:border-blue-500/30"
                                 />
                                 <p className="text-[9px] text-gray-600 leading-relaxed">

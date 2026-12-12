@@ -49,14 +49,14 @@ export const GenerativeAISettings = ({ node, allNodes, updateNodeConfig }: NodeS
         <div className="space-y-4">
             <SettingsSection title="🧠 Modelo y Comportamiento">
                 <div className="grid grid-cols-2 gap-2">
-                    <Field label="Modelo" htmlFor="model">
-                        <Select value={data.model || 'gpt-4o'} onValueChange={(v) => updateConfig(d => { d.model = v })}>
+                    <Field label="Modelo Lucy IA" htmlFor="model">
+                        <Select value={data.model || 'lucy-core'} onValueChange={(v) => updateConfig(d => { d.model = v })}>
                             <SelectTrigger className="bg-neutral-950 border-neutral-800"><SelectValue /></SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="gpt-4o">GPT-4o (Omni)</SelectItem>
-                                <SelectItem value="gpt-4-turbo">GPT-4 Turbo</SelectItem>
-                                <SelectItem value="gpt-3.5-turbo">GPT-3.5 Turbo</SelectItem>
-                                <SelectItem value="claude-3-opus">Claude 3 Opus</SelectItem>
+                                <SelectItem value="lucy-core">Lucy Core (Equilibrada)</SelectItem>
+                                <SelectItem value="lucy-flash">Lucy Flash (Ultrarrápida)</SelectItem>
+                                <SelectItem value="lucy-pro">Lucy Pro (Avanzada)</SelectItem>
+                                <SelectItem value="lucy-auto">Lucy Auto (24/7)</SelectItem>
                             </SelectContent>
                         </Select>
                     </Field>
@@ -104,7 +104,7 @@ export const GenerativeAISettings = ({ node, allNodes, updateNodeConfig }: NodeS
                     <Textarea 
                         value={data.systemPrompt || ''}
                         onChange={(e) => updateConfig(d => { d.systemPrompt = e.target.value })}
-                        placeholder="Eres un asistente útil y amable..."
+                        placeholder="Eres Lucy, un asistente útil y amable..."
                         className="min-h-[120px] bg-neutral-950 border-neutral-800 text-sm"
                     />
                 </Field>

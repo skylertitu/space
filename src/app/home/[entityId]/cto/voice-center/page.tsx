@@ -167,24 +167,23 @@ export default function VoiceCenterPage() {
         setIsProcessing(true);
 
         try {
-            // Use the existing web-builder SI endpoint as a fallback, or provide a simulated response
-            const response = await fetch('/api/web-builder/ai', {
+            const response = await fetch('/api/lucy/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     messages: [
-                        { role: 'system', content: 'You are elizmey, a professional business assistant. Respond concisely in the same language as the user. Keep responses under 3 sentences for voice output.' },
+                        { role: 'system', content: 'Eres Lucy, la asistente de inteligencia artificial de elizmey. Responde de forma concisa (máximo 3 frases) para salida de voz en el mismo idioma del usuario.' },
                         ...history.map(h => ({ role: h.role, content: h.text })),
                         { role: 'user', content: text.trim() }
                     ],
-                    model: 'Gemini 2.0 Flash',
+                    model: 'lucy-flash',
                 }),
             });
 
-            if (!response.ok) throw new Error('SI request failed');
+            if (!response.ok) throw new Error('Lucy IA request failed');
 
             const data = await response.json();
-            const aiText = data?.result || data?.response || data?.text || 'I received your message but couldn\'t generate a response.';
+            const aiText = data?.reply || data?.result || data?.response || data?.text || 'Recibí tu mensaje, pero Lucy aún no tiene conexión configurada.';
 
             const aiEntry: TranscriptEntry = {
                 id: (Date.now() + 1).toString(),

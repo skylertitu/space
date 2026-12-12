@@ -18,6 +18,8 @@ import {
     syncThinCardPreview,
 } from '@/lib/conversations/store';
 import { humanizeOutboundText, shouldHumanizeOutbound } from '@/lib/chatbot/humanizeOutbound';
+import { resolveTenantLucyConfig, type LucyConfig } from '@/lib/lucy/config';
+import { callLucyChat } from '@/lib/lucy/client';
 
 /** Avoid spamming the same validation prompt when the user taps quickly or the queue retries. */
 const VALIDATION_DEBOUNCE_MS = 25_000;
@@ -406,13 +408,12 @@ async function runEngineCycle(
     const from = msg.from;
     const messageId = msg.messageId;
 
-    // Populated after active bot is selected — style layer only (does not choose nodes).
+    // Populated after active bot is selected — style layer powered by Lucy IA.
     let humanizeConfig = {
         enabled: false,
         style: 'warm' as string,
         botId: '',
-        openaiApiKey: null as string | null,
-        geminiApiKey: null as string | null,
+        lucyConfig: null as LucyConfig | null,
     };
     let lastOutboundText: string | null = null;
 
@@ -476,8 +477,7 @@ async function runEngineCycle(
                     null,
                 lastUserText: text,
                 recentTurns: (cardData.messages || []).slice(-4),
-                openaiApiKey: humanizeConfig.openaiApiKey,
-                geminiApiKey: humanizeConfig.geminiApiKey,
+                lucyConfig: humanizeConfig.lucyConfig,
             });
         }
 
@@ -823,24 +823,14 @@ async function runEngineCycle(
         enabled: !!botData.humanizeTone,
         style: String(botData.humanizeStyle || 'warm'),
         botId: String(botData.id || ''),
-        openaiApiKey: null,
-        geminiApiKey: null,
+        lucyConfig: null,
     };
     if (humanizeConfig.enabled) {
-        console.log(`[ChatbotEngine] 🗣️ Humanize tone ON (style=${humanizeConfig.style}) for bot ${humanizeConfig.botId}`);
+        console.log(`[ChatbotEngine] 🗣️ Humanize tone ON via Lucy IA (style=${humanizeConfig.style}) for bot ${humanizeConfig.botId}`);
         try {
-            const [openaiSnap, geminiSnap] = await Promise.all([
-                db.doc(`${entityPath}/integrations/openai`).get().catch(() => null),
-                db.doc(`${entityPath}/integrations/gemini`).get().catch(() => null),
-            ]);
-            if (openaiSnap?.exists) {
-                humanizeConfig.openaiApiKey = String(openaiSnap.data()?.apiKey || '').trim() || null;
-            }
-            if (geminiSnap?.exists) {
-                humanizeConfig.geminiApiKey = String(geminiSnap.data()?.apiKey || '').trim() || null;
-            }
+            humanizeConfig.lucyConfig = await resolveTenantLucyConfig(db, userId, entityId);
         } catch (err: any) {
-            console.warn(`[ChatbotEngine] Humanize key lookup skipped: ${err?.message || err}`);
+            console.warn(`[ChatbotEngine] Lucy lookup skipped: ${err?.message || err}`);
         }
     }
     const flow = botData.flow || { nodes: [], edges: [] };
@@ -1644,36 +1634,29 @@ async function runEngineCycle(
             const snap = await box.ref.get();
             const fresh = snap.data() || {};
             const aiData = node.data || {};
-            const systemPrompt = replaceVars(aiData.systemPrompt || 'Eres un asistente útil.');
+            const systemPrompt = replaceVars(aiData.systemPrompt || 'Eres Lucy, la inteligencia artificial oficial de elizmey.');
             const userMsg = fresh.lastMessage || '';
-            const model = aiData.model || 'gpt-4o';
+            const model = aiData.model || 'lucy-core';
             const temperature = aiData.temperature ?? 0.7;
             const outputVar = (aiData.outputVariable || '').replace(/[\{\}]/g, '').trim();
 
-            let apiKey = process.env.OPENAI_API_KEY;
-            try {
-                const aiIntegration = await db.doc(`${entityPath}/integrations/openai`).get();
-                if (aiIntegration.exists) {
-                    apiKey = aiIntegration.data()?.apiKey || apiKey;
-                }
-            } catch (err) {}
+            const lucyConfig = await resolveTenantLucyConfig(db, userId, entityId);
 
-            if (apiKey) {
+            if (lucyConfig) {
                 try {
-                    console.log(`[ChatbotEngine] Calling AI Model: ${model}`);
-                    const aiResponse = await axios.post('https://api.openai.com/v1/chat/completions', {
-                        model: model.startsWith('gpt') ? model : 'gpt-4o',
+                    console.log(`[ChatbotEngine] Calling Lucy IA Model: ${model}`);
+                    const lucyRes = await callLucyChat({
+                        config: lucyConfig,
+                        model: model.startsWith('lucy') ? model : lucyConfig.model,
                         messages: [
                             { role: 'system', content: systemPrompt },
-                            { role: 'user', content: userMsg }
+                            { role: 'user', content: userMsg },
                         ],
-                        temperature: temperature
-                    }, {
-                        headers: { 'Authorization': `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-                        timeout: 30000
+                        temperature,
+                        timeoutMs: 30_000,
                     });
 
-                    const aiText = aiResponse.data.choices[0].message.content;
+                    const aiText = lucyRes.text;
 
                     if (outputVar) {
                         await box.ref.update({
@@ -1690,8 +1673,8 @@ async function runEngineCycle(
                         });
                     }
                 } catch (error: any) {
-                    console.error(`[ChatbotEngine] AI Error:`, error.response?.data || error.message);
-                    const errorMsg = "Lo siento, tuve un problema procesando tu solicitud con IA.";
+                    console.error(`[ChatbotEngine] Lucy IA Error:`, error.response?.data || error.message);
+                    const errorMsg = "Lo siento, Lucy tuvo un problema procesando tu solicitud en este momento.";
                     await dispatchMessage(errorMsg, { skipHumanize: true });
                     await appendAgentMessage({
                         text: errorMsg,
@@ -1899,33 +1882,29 @@ async function runEngineCycle(
             }
 
             let sentiment: 'positive' | 'negative' | 'neutral' = 'neutral';
-            let apiKey = process.env.OPENAI_API_KEY;
-            try {
-                const aiIntegration = await db.doc(`${entityPath}/integrations/openai`).get();
-                if (aiIntegration.exists) apiKey = aiIntegration.data()?.apiKey || apiKey;
-            } catch {}
+            const lucyConfig = await resolveTenantLucyConfig(db, userId, entityId);
 
-            if (apiKey && textToAnalyze) {
+            if (lucyConfig && textToAnalyze) {
                 try {
-                    const aiRes = await axios.post('https://api.openai.com/v1/chat/completions', {
-                        model: 'gpt-4o-mini',
+                    const lucyRes = await callLucyChat({
+                        config: lucyConfig,
+                        model: lucyConfig.model,
                         messages: [
                             {
                                 role: 'system',
-                                content: `Clasifica el sentimiento como positive, negative o neutral. Contexto: ${node.data?.domainContext || 'atención al cliente'}. Responde solo una palabra.`,
+                                content: `Eres Lucy. Clasifica el sentimiento como positive, negative o neutral. Contexto: ${node.data?.domainContext || 'atención al cliente'}. Responde solo una palabra.`,
                             },
                             { role: 'user', content: textToAnalyze },
                         ],
                         temperature: 0,
-                    }, {
-                        headers: { Authorization: `Bearer ${apiKey}` },
-                        timeout: 30_000,
+                        maxTokens: 16,
+                        timeoutMs: 25_000,
                     });
-                    const raw = (aiRes.data.choices[0].message.content || '').toLowerCase();
+                    const raw = (lucyRes.text || '').toLowerCase();
                     if (raw.includes('positive')) sentiment = 'positive';
                     else if (raw.includes('negative')) sentiment = 'negative';
                 } catch (err: any) {
-                    console.error('[ChatbotEngine] Sentiment error:', err?.message);
+                    console.error('[ChatbotEngine] Lucy sentiment error:', err?.message);
                 }
             }
 

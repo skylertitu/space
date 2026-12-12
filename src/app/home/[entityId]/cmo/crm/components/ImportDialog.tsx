@@ -42,8 +42,7 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
         onDrop,
         accept: {
             'text/csv': ['.csv'],
-            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx'],
-            'application/vnd.ms-excel': ['.xls']
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['.xlsx']
         },
         multiple: false
     });
@@ -51,16 +50,16 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogTrigger asChild>
-                <Button variant="outline" className="h-12 bg-neutral-900/50 backdrop-blur-xl border-neutral-800 hover:border-neutral-700 hover:bg-neutral-800 text-white rounded-xl px-5 transition-all">
-                    <Upload className="w-4 h-4 mr-2" />
-                    Import
+                <Button variant="outline" className="h-10 bg-white/5 border-white/10 hover:bg-white/10 text-white rounded-xl px-4 transition-all uppercase tracking-wider text-[10px]">
+                    <Upload className="w-4 h-4 sm:mr-2" />
+                    <span className="hidden sm:inline">Importar</span>
                 </Button>
             </DialogTrigger>
             <DialogContent className="bg-neutral-950 border-neutral-800 text-white sm:max-w-md rounded-2xl p-8 backdrop-blur-2xl">
                 <DialogHeader>
-                    <DialogTitle className="text-2xl font-medium tracking-tight">Bulk Import</DialogTitle>
-                    <DialogDescription className="text-neutral-300 text-base mt-2">
-                        Effortlessly scale your database by uploading Excel or CSV files.
+                    <DialogTitle className="text-2xl font-medium tracking-tight">Importación Masiva</DialogTitle>
+                    <DialogDescription className="text-neutral-400 text-sm mt-2">
+                        Importa tus contactos fácilmente subiendo archivos Excel (.xlsx) o CSV.
                     </DialogDescription>
                 </DialogHeader>
                 <div
@@ -72,9 +71,9 @@ export const ImportDialog: React.FC<ImportDialogProps> = ({
                     <div className="absolute inset-0 bg-blue-500/0 group-hover:bg-blue-500/5 transition-colors" />
                     <Upload className={`w-12 h-12 mb-4 transition-transform group-hover:scale-110 ${isDragActive ? 'text-blue-500 scale-110' : 'text-neutral-400 group-hover:text-blue-500'}`} />
                     <p className="text-base text-neutral-400 font-medium mb-1">
-                        {isDragActive ? 'Suelte el archivo aquí' : 'Haz clic o arrastra un archivo'}
+                        {isDragActive ? 'Suelta el archivo aquí' : 'Haz clic o arrastra un archivo'}
                     </p>
-                    <p className="text-xs text-neutral-400">Excel (.xlsx, .xls) o CSV</p>
+                    <p className="text-xs text-neutral-400">Excel (.xlsx) o CSV</p>
                 </div>
                 <div className="mt-4 p-4 bg-neutral-900/50 rounded-xl border border-white/5">
                     <div className="flex items-center justify-between mb-2">

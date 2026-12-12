@@ -21,6 +21,19 @@ export function useEntitlements(entityId: string | null | undefined) {
     const load = useCallback(
         async (force = false) => {
             if (!currentUser || !entityId) return;
+            if (entityId === 'personal' || entityId === 'life') {
+                setState({
+                    active: true,
+                    plan: 'persona',
+                    suites: [],
+                    orgChart: false,
+                    free: true,
+                    expiresAt: null,
+                    enforced: false,
+                });
+                setLoading(false);
+                return;
+            }
             if (currentUser.uid.startsWith('demo') || entityId === 'mensajeria') {
                 setState({
                     active: true,

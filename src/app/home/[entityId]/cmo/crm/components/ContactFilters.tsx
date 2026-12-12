@@ -85,7 +85,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                     <Input
                         id="crm-search-input"
                         type="text"
-                        placeholder="Search database..."
+                        placeholder="Buscar en la base de contactos..."
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                         className="pl-12 pr-12 bg-white/5 border-white/10 h-10 sm:h-12 focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 text-white font-medium placeholder:text-neutral-600 text-xs sm:text-sm rounded-xl sm:rounded-[1.25rem] transition-all shadow-inner"
@@ -104,7 +104,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                                 <DialogTitle className="text-2xl font-bold tracking-tight uppercase flex items-center justify-between text-white">
                                     <span className="flex items-center">
                                         <Filter className="w-6 h-6 mr-3 text-blue-500" />
-                                        Advanced Filters
+                                        Filtros Avanzados
                                     </span>
                                     {activeFiltersCount > 0 && (
                                         <Button
@@ -112,12 +112,12 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                                             onClick={clearAllFilters}
                                             className="text-xs text-red-400 hover:text-red-300 font-bold uppercase tracking-wider"
                                         >
-                                            Clear All
+                                            Limpiar todo
                                         </Button>
                                     )}
                                 </DialogTitle>
                                 <DialogDescription className="text-neutral-500 font-medium">
-                                    Refine your contact list with precision filters
+                                    Segmenta tu lista de contactos con filtros de precisión
                                 </DialogDescription>
                             </DialogHeader>
 
@@ -125,7 +125,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                                 {/* Stage Filter */}
                                 <div>
                                     <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500 mb-4 block">
-                                        Stage / Status
+                                        Etapa / Estado
                                     </Label>
                                     <div className="flex flex-wrap gap-2">
                                         {availableStages.map(stage => (
@@ -156,7 +156,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                                 {/* Source Filter */}
                                 <div>
                                     <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500 mb-4 block">
-                                        Source / Origin
+                                        Fuente / Origen
                                     </Label>
                                     <div className="flex flex-wrap gap-2">
                                         {availableSources.map(source => (
@@ -188,7 +188,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                                 {availableTags.length > 0 && (
                                     <div>
                                         <Label className="text-[10px] font-bold uppercase tracking-[0.2em] text-neutral-500 mb-4 block">
-                                            Tags / Categories
+                                            Etiquetas / Categorías
                                         </Label>
                                         <div className="flex flex-wrap gap-2">
                                             {availableTags.map(tag => (
@@ -233,7 +233,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                                     onClick={() => setIsFilterOpen(false)}
                                     className="bg-blue-600 hover:bg-blue-500 w-full h-12 rounded-[1.25rem] font-bold shadow-xl shadow-blue-600/20 uppercase tracking-widest text-xs"
                                 >
-                                    Apply Changes
+                                    Aplicar filtros
                                 </Button>
                             </DialogFooter>
                         </DialogContent>
@@ -245,18 +245,23 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                 {/* Relocated Tabs */}
                 {!isChatOpen && (
                     <div className="flex items-center gap-1.5 p-1 bg-white/5 rounded-2xl border border-white/5 overflow-x-auto no-scrollbar max-w-full">
-                        {(['all', 'Prospecting', 'In Progress', 'Closed'] as const).map((view) => (
+                        {([
+                            { value: 'all', label: 'Todos' },
+                            { value: 'Prospecting', label: 'Prospección' },
+                            { value: 'In Progress', label: 'En Progreso' },
+                            { value: 'Closed', label: 'Cerrados' },
+                        ] as const).map((view) => (
                             <button
-                                key={view}
-                                onClick={() => setCurrentView(view)}
+                                key={view.value}
+                                onClick={() => setCurrentView(view.value)}
                                 className={cn(
-                                    "px-4 py-2 rounded-[0.85rem] text-[10px] font-bold transition-all uppercase tracking-widest whitespace-nowrap",
-                                    currentView === view 
+                                    "px-4 py-2 rounded-[0.85rem] text-[10px] font-bold transition-all uppercase tracking-widest whitespace-nowrap cursor-pointer",
+                                    currentView === view.value 
                                         ? "bg-blue-600 text-white shadow-lg shadow-blue-600/20" 
                                         : "text-neutral-500 hover:text-neutral-300"
                                 )}
                             >
-                                {view === 'all' ? 'All' : view}
+                                {view.label}
                             </button>
                         ))}
                     </div>
@@ -291,7 +296,7 @@ export const ContactFilters: React.FC<ContactFiltersProps> = ({
                                 className="text-white h-10 px-3 w-auto bg-blue-600/80 hover:bg-blue-600 rounded-xl flex gap-2 items-center transition-all shadow-lg shadow-blue-900/20"
                             >
                                 <Tag className="w-4 h-4" />
-                                <span className="text-[10px] font-bold uppercase tracking-widest sm:block hidden">Tag ({selectedCount})</span>
+                                <span className="text-[10px] font-bold uppercase tracking-widest sm:block hidden">Etiquetar ({selectedCount})</span>
                             </Button>
                             <Button
                                 variant="ghost"

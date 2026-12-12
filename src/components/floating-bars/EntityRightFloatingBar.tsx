@@ -124,7 +124,7 @@ export function EntityRightFloatingBar() {
     const pathname = usePathname();
     const params = useParams();
     const { currentUser, activeEntity, activeEntityRoute } = useAuth();
-    const [isExpanded, setIsExpanded] = useState(true);
+    const [isExpanded, setIsExpanded] = useState(false);
     const [userPhoto, setUserPhoto] = useState<string | null>(null);
     const [entityData, setEntityData] = useState<{ name: string; type?: string; logoUrl?: string } | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
@@ -195,6 +195,20 @@ export function EntityRightFloatingBar() {
         fetchEntity();
     }, [currentUser, activeEntity]);
 
+    // Auto-ocultar al hacer clic fuera de la barra (sin cerrar si el clic es dentro del dropdown de perfil)
+    useEffect(() => {
+        if (!isExpanded) return;
+        const handleClickOutside = (e: MouseEvent) => {
+            const target = e.target as HTMLElement | null;
+            if (target?.closest('[data-radix-popper-content-wrapper]')) return;
+            if (containerRef.current && !containerRef.current.contains(target)) {
+                setIsExpanded(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, [isExpanded]);
+
     const handleLogout = async () => {
         try {
             await signOut(auth);
@@ -205,6 +219,7 @@ export function EntityRightFloatingBar() {
     };
 
     const handleNavigate = (nodeId: string) => {
+        setIsExpanded(false);
         const target = `/home/${entitySegment}/${nodeId}`;
         router.push(target);
     };
@@ -244,7 +259,7 @@ export function EntityRightFloatingBar() {
                         whileHover={{ scale: 1.15, x: -2 }}
                         whileTap={{ scale: 0.95 }}
                         onClick={() => setIsExpanded(true)}
-                        className="flex items-center justify-center p-2.5 text-white/60 hover:text-white transition-colors cursor-pointer outline-none group bg-white/[0.04] hover:bg-white/[0.08] backdrop-blur-xl rounded-l-2xl border-l border-y border-white/10 shadow-[0_8px_24px_rgba(0,0,0,0.5)]"
+                        className="flex items-center justify-center p-2.5 text-white/60 hover:text-white transition-colors cursor-pointer outline-none group"
                         title="Abrir menú de navegación"
                     >
                         <ChevronLeft className="w-5 h-5 text-white/60 group-hover:text-white transition-colors" />

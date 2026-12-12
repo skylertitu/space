@@ -34,6 +34,12 @@ interface ContactGridProps {
 
 const columnHelper = createColumnHelper<any>();
 
+const STAGE_LABELS: Record<string, string> = {
+    'Prospecting': 'Prospección',
+    'In Progress': 'En Progreso',
+    'Closed': 'Cerrado',
+};
+
 export const ContactGrid: React.FC<ContactGridProps> = ({
     contacts,
     containerVariants,
@@ -115,13 +121,13 @@ export const ContactGrid: React.FC<ContactGridProps> = ({
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent className="bg-neutral-900 border-neutral-800 text-white rounded-xl py-1 shadow-2xl">
                                     <DropdownMenuItem onClick={() => { handleOpenDetails(contact); }} className="hover:bg-blue-600 rounded-lg cursor-pointer mx-1 text-xs font-medium uppercase tracking-wider py-2 transition-colors">
-                                        <UserPlus className="w-3.5 h-3.5 mr-2" /> View Details
+                                        <UserPlus className="w-3.5 h-3.5 mr-2" /> Ver Detalles
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => handleContactClick(contact)} className="hover:bg-blue-600 rounded-lg cursor-pointer mx-1 text-xs font-medium uppercase tracking-wider py-2 transition-colors">
-                                        <MessageSquare className="w-3.5 h-3.5 mr-2" /> Open Instance
+                                        <MessageSquare className="w-3.5 h-3.5 mr-2" /> Abrir Chat
                                     </DropdownMenuItem>
                                     <DropdownMenuItem onClick={() => handleDeleteContact(contact.id)} className="hover:bg-red-600 rounded-lg cursor-pointer mx-1 text-xs font-medium uppercase tracking-wider py-2 text-red-400 focus:text-white transition-colors">
-                                        <Trash2 className="w-3.5 h-3.5 mr-2" /> Purge Profile
+                                        <Trash2 className="w-3.5 h-3.5 mr-2" /> Eliminar Perfil
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -133,7 +139,7 @@ export const ContactGrid: React.FC<ContactGridProps> = ({
                             </div>
                             <Badge variant="outline" className={`${contact.stage === 'Closed' ? 'border-emerald-500/50 text-emerald-500' :
                                 contact.stage === 'In Progress' ? 'border-blue-500/50 text-blue-500' : 'border-orange-500/50 text-orange-500'} px-2 py-0 text-[7px] uppercase tracking-widest font-medium`}>
-                                {contact.stage}
+                                {STAGE_LABELS[contact.stage] || contact.stage || 'Prospección'}
                             </Badge>
                         </div>
 

@@ -3,32 +3,83 @@
 import React, { useState, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
+    Users,
+    Shield,
     User,
-    ArrowLeft, Search, Settings, FlaskConical,
-    WalletCards, Zap, ChevronDown, CreditCard
+    ArrowLeft,
+    Search,
+    Key,
+    ToggleLeft,
+    Settings,
+    WalletCards,
+    Zap,
+    ChevronDown,
+    CreditCard,
+    LogOut,
+    X,
+    Briefcase,
+    Loader2,
+    Save,
+    ExternalLink,
+    Copy,
+    CheckCircle2,
+    Calendar,
+    ShieldCheck,
+    Mail,
+    Lock,
+    Download,
+    Plus,
+    Trash2,
+    Globe,
+    ArrowUpRight,
+    FileText,
+    AlertCircle,
+    Sparkles,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { useEntityRoute } from '@/hooks/useEntityRoute';
 import { normalizePlan, PLAN_LABELS, type PlanId } from '@/lib/subscriptions/plans';
 import { PLAN_CATALOG_ANNUAL_USD, PLAN_CATALOG_USD } from '@/lib/subscriptions/upgrade-pricing';
 
-// Entity Switcher Imports
+// Firebase Imports
 import { db, auth, storage } from '@/lib/firebase';
-import { collection, onSnapshot, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import {
+    collection,
+    onSnapshot,
+    doc,
+    getDoc,
+    setDoc,
+    updateDoc,
+    addDoc,
+    deleteDoc,
+    serverTimestamp,
+} from 'firebase/firestore';
 import { ref as storageRef, uploadBytes, getDownloadURL } from 'firebase/storage';
-import { signOut } from 'firebase/auth';
+import { signOut, sendPasswordResetEmail, sendEmailVerification } from 'firebase/auth';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { LogOut, X, Briefcase, Loader2, Save, ExternalLink, Copy, CheckCircle2, Calendar, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import CancelRenewalButton from '@/components/subscriptions/CancelRenewalButton';
 
-const SIDEBAR_ITEMS = [
-    { id: 'billing', label: 'Plan', icon: WalletCards, bg: 'bg-[#FCAD70]', color: 'text-[#5B2100]' },
-    { id: 'profile', label: 'Perfil', icon: User, bg: 'bg-[#6DD58C]', color: 'text-[#00391B]' },
-    { id: 'public-profile', label: 'Ver perfil público', icon: User, bg: 'bg-white/10', color: 'text-white', href: '/perfil' },
+interface SidebarItem {
+    id: string;
+    label: string;
+    keywords: string;
+    icon: React.ComponentType<{ className?: string }>;
+    bg: string;
+    color: string;
+    enterpriseOnly?: boolean;
+}
+
+const SIDEBAR_ITEMS: SidebarItem[] = [
+    { id: 'profile', label: 'Perfil', keywords: 'perfil informacion personal cuenta correo telefono sitio direccion idioma', icon: User, bg: 'bg-[#6DD58C]', color: 'text-[#00391B]' },
+    { id: 'billing', label: 'Plan y facturación', keywords: 'plan facturacion pagos stripe solana suscripcion', icon: WalletCards, bg: 'bg-[#FCAD70]', color: 'text-[#5B2100]' },
+    { id: 'security', label: 'Seguridad', keywords: 'seguridad sesion verificacion contraseña password clave google acceso', icon: Shield, bg: 'bg-[#71BCE1]', color: 'text-[#00344F]' },
+    { id: 'privacy', label: 'Privacidad y datos', keywords: 'privacidad datos exportar terminos meta lucy notificaciones eliminacion', icon: ToggleLeft, bg: 'bg-[#C589E8]', color: 'text-[#491671]' },
+    { id: 'team', label: 'Equipo', keywords: 'equipo personas miembros roles permisos organigrama', icon: Users, bg: 'bg-[#F88CCF]', color: 'text-[#630043]', enterpriseOnly: true },
 ];
 
 const MESSAGING_FEATURES: Record<PlanId, string[]> = {
@@ -99,10 +150,8 @@ const ActiveSubCard = ({
 
     return (
         <div className="w-full max-w-2xl bg-gradient-to-b from-[#1C1D21] to-[#121316] border border-white/5 rounded-3xl p-6 md:p-8 shadow-2xl relative overflow-hidden">
-            {/* Ambient Accent Light */}
             <div className="absolute -top-24 -right-24 w-48 h-48 bg-emerald-500/10 blur-3xl rounded-full pointer-events-none" />
 
-            {/* Header: Plan & Status */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-white/5">
                 <div className="flex items-center gap-4">
                     <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
@@ -135,7 +184,6 @@ const ActiveSubCard = ({
                 </div>
             </div>
 
-            {/* Subscription Progress Indicator */}
             <div className="py-6 border-b border-white/5">
                 <div className="flex items-center justify-between mb-3">
                     <div className="flex items-center gap-2">
@@ -156,7 +204,6 @@ const ActiveSubCard = ({
                 </div>
             </div>
 
-            {/* Payment & Transaction Credentials */}
             <div className="py-6 border-b border-white/5 space-y-4">
                 <h4 className="text-xs font-bold text-white/40 uppercase tracking-widest">Detalles de la Transacción</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -168,9 +215,7 @@ const ActiveSubCard = ({
                                     <CreditCard className="w-4 h-4 text-blue-400" /> Tarjeta (Stripe)
                                 </>
                             ) : (
-                                <>
-                                    Solana ({String(details.paymentMethod || 'SOL').toUpperCase()})
-                                </>
+                                <>Solana ({String(details.paymentMethod || 'SOL').toUpperCase()})</>
                             )}
                         </span>
                     </div>
@@ -209,7 +254,6 @@ const ActiveSubCard = ({
                 </div>
             </div>
 
-            {/* Perks & Features */}
             <div className="pt-6 space-y-4">
                 <h4 className="text-xs font-bold text-white/40 uppercase tracking-widest">Qué incluye en mensajería</h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -258,21 +302,41 @@ const ActiveSubCard = ({
     );
 };
 
-const CONFIG_TAB_IDS = new Set(
-    SIDEBAR_ITEMS.map((item) => item.id).filter((id) => id !== 'public-profile' && id !== 'home')
-);
+const CONFIG_TAB_IDS = new Set(SIDEBAR_ITEMS.map((item) => item.id));
 
 function ConfigurationPageContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
     const { currentUser, loading: authLoading, activeEntity, activeEntityRoute, setActiveEntity } = useAuth();
+    const { language, setLanguage } = useLanguage();
     const { firestoreId, routeSegment, entityType, entityName } = useEntityRoute();
     const entityId = firestoreId || activeEntity || '';
-    const [activeTab, setActiveTab] = useState('billing');
+    const resolvedSlug = routeSegment || activeEntityRoute || entityId || 'personal';
+
+    const [activeTab, setActiveTab] = useState('profile');
     const [searchQuery, setSearchQuery] = useState('');
     const [entities, setEntities] = useState<any[]>([]);
     const [subDetails, setSubDetails] = useState<any>(null);
     const [loadingSub, setLoadingSub] = useState(true);
+
+    // Privacy Settings State
+    const [privacyPrefs, setPrivacyPrefs] = useState({
+        lucyContextEnabled: true,
+        emailNotifications: true,
+    });
+    const [isSavingPrivacy, setIsSavingPrivacy] = useState(false);
+
+    // Team State (Enterprise only)
+    const [teamMembers, setTeamMembers] = useState<Array<{ id: string; name: string; email: string; role: string; status: string }>>([]);
+    const [newMemberName, setNewMemberName] = useState('');
+    const [newMemberEmail, setNewMemberEmail] = useState('');
+    const [newMemberRole, setNewMemberRole] = useState('Agente');
+    const [isAddingMember, setIsAddingMember] = useState(false);
+
+    // Security & Password State
+    const [sendingReset, setSendingReset] = useState(false);
+    const [sendingVerify, setSendingVerify] = useState(false);
+    const [resetSentAt, setResetSentAt] = useState<string | null>(null);
 
     const fetchSubDetails = React.useCallback(async () => {
         if (!currentUser || !entityId) return;
@@ -332,6 +396,66 @@ function ConfigurationPageContent() {
         }
     }, [currentUser]);
 
+    const currentEntity = entities.find((e) => e.id === entityId);
+    const isPersonal = entityType === 'persona' || currentEntity?.type === 'persona' || entityId === 'life' || entityId === 'personal';
+
+    // Redirect off Team tab if user switches to Personal profile
+    React.useEffect(() => {
+        if (isPersonal && activeTab === 'team') {
+            setActiveTab('profile');
+        }
+    }, [isPersonal, activeTab]);
+
+    // Subscribe to team members for enterprise entities
+    React.useEffect(() => {
+        if (!currentUser || !entityId || isPersonal) return;
+        const teamRef = collection(db, `users/${currentUser.uid}/entities/${entityId}/team_members`);
+        const unsubscribe = onSnapshot(teamRef, (snap) => {
+            const list = snap.docs.map((d) => {
+                const data = d.data();
+                return {
+                    id: d.id,
+                    name: String(data.name || ''),
+                    email: String(data.email || ''),
+                    role: String(data.role || 'Agente'),
+                    status: String(data.status || 'Invitado'),
+                };
+            });
+            setTeamMembers(list);
+        }, () => {});
+        return () => unsubscribe();
+    }, [currentUser, entityId, isPersonal]);
+
+    // Load profile & privacy settings
+    React.useEffect(() => {
+        if (!currentUser || !entityId) return;
+        const fetchSettings = async () => {
+            const [profileSnap, privacySnap] = await Promise.all([
+                getDoc(doc(db, `users/${currentUser.uid}/entities/${entityId}/settings/profile`)).catch(() => null),
+                getDoc(doc(db, `users/${currentUser.uid}/entities/${entityId}/settings/privacy`)).catch(() => null),
+            ]);
+            if (profileSnap?.exists()) {
+                const d = profileSnap.data();
+                setProfileData({
+                    contactEmail: d.contactEmail || '',
+                    phone: d.phone || '',
+                    website: d.website || '',
+                    address: d.address || '',
+                });
+            } else {
+                setProfileData({ contactEmail: '', phone: '', website: '', address: '' });
+            }
+            if (privacySnap?.exists()) {
+                const p = privacySnap.data();
+                setPrivacyPrefs({
+                    lucyContextEnabled: p.lucyContextEnabled ?? true,
+                    emailNotifications: p.emailNotifications ?? true,
+                });
+            }
+        };
+        fetchSettings();
+    }, [currentUser, entityId]);
+
     const fileInputRef = React.useRef<HTMLInputElement>(null);
     const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
@@ -350,26 +474,12 @@ function ConfigurationPageContent() {
 
             toast.success('Foto de la cuenta actualizada');
         } catch (error) {
-            console.error("Storage upload error", error);
+            console.error('Storage upload error', error);
             toast.error('Error al subir la imagen al Servidor');
         } finally {
             setIsUploadingPhoto(false);
         }
     };
-
-    React.useEffect(() => {
-        if (!currentUser || !entityId) return;
-        const fetchProfile = async () => {
-            const ref = doc(db, `users/${currentUser.uid}/entities/${entityId}/settings/profile`);
-            const snap = await getDoc(ref);
-            if (snap.exists()) {
-                setProfileData({ ...profileData, ...snap.data() });
-            } else {
-                setProfileData({ contactEmail: '', phone: '', website: '', address: '' });
-            }
-        };
-        fetchProfile();
-    }, [currentUser, entityId]);
 
     const handleSaveProfile = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -383,10 +493,133 @@ function ConfigurationPageContent() {
             }, { merge: true });
             toast.success('Datos de la cuenta guardados');
         } catch (error: any) {
-            console.error("Error saving profile", error);
+            console.error('Error saving profile', error);
             toast.error('Error al actualizar datos');
         } finally {
             setIsSavingProfile(false);
+        }
+    };
+
+    const handleTogglePrivacy = async (key: keyof typeof privacyPrefs) => {
+        if (!currentUser || !entityId) return;
+        const next = { ...privacyPrefs, [key]: !privacyPrefs[key] };
+        setPrivacyPrefs(next);
+        setIsSavingPrivacy(true);
+        try {
+            await setDoc(
+                doc(db, `users/${currentUser.uid}/entities/${entityId}/settings/privacy`),
+                { ...next, updatedAt: new Date().toISOString() },
+                { merge: true }
+            );
+            toast.success('Preferencia de privacidad actualizada');
+        } catch (err) {
+            console.error('Privacy update error:', err);
+            toast.error('No se pudo guardar la preferencia');
+        } finally {
+            setIsSavingPrivacy(false);
+        }
+    };
+
+    const handleExportAccountData = () => {
+        const payload = {
+            exportedAt: new Date().toISOString(),
+            account: {
+                entityId,
+                name: accountName,
+                type: isPersonal ? 'personal' : 'empresa',
+                ownerEmail: currentUser?.email || '',
+                ownerName: currentUser?.displayName || '',
+            },
+            profile: profileData,
+            privacy: privacyPrefs,
+            ...(isPersonal ? {} : { teamMembers }),
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `datos_cuenta_${resolvedSlug}_${new Date().toISOString().split('T')[0]}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        toast.success('Archivo de datos descargado');
+    };
+
+    const handleSendPasswordReset = async () => {
+        if (!currentUser?.email) {
+            toast.error('No hay un correo asociado a esta sesión.');
+            return;
+        }
+        setSendingReset(true);
+        try {
+            await sendPasswordResetEmail(auth, currentUser.email);
+            setResetSentAt(new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }));
+            toast.success(`Enlace enviado a ${currentUser.email}`);
+        } catch (err: any) {
+            console.error('Password reset error:', err);
+            toast.error('No se pudo enviar el enlace de restablecimiento.');
+        } finally {
+            setSendingReset(false);
+        }
+    };
+
+    const handleSendVerification = async () => {
+        if (!currentUser) return;
+        setSendingVerify(true);
+        try {
+            await sendEmailVerification(currentUser);
+            toast.success(`Correo de verificación enviado a ${currentUser.email}`);
+        } catch (err) {
+            console.error('Email verification error:', err);
+            toast.error('No se pudo enviar el correo de verificación.');
+        } finally {
+            setSendingVerify(false);
+        }
+    };
+
+    const handleAddTeamMember = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!currentUser || !entityId) return;
+        const name = newMemberName.trim();
+        const email = newMemberEmail.trim().toLowerCase();
+        if (!name || !email) {
+            toast.error('Completa el nombre y el correo electrónico.');
+            return;
+        }
+        if (teamMembers.some((m) => m.email.toLowerCase() === email)) {
+            toast.error('Ese correo ya está registrado en el equipo.');
+            return;
+        }
+        setIsAddingMember(true);
+        try {
+            await addDoc(collection(db, `users/${currentUser.uid}/entities/${entityId}/team_members`), {
+                name,
+                email,
+                role: newMemberRole,
+                status: 'Invitado',
+                createdAt: serverTimestamp(),
+            });
+            setNewMemberName('');
+            setNewMemberEmail('');
+            setNewMemberRole('Agente');
+            toast.success(`${name} añadido al equipo`);
+        } catch (err) {
+            console.error('Add member error:', err);
+            toast.error('No se pudo agregar al miembro.');
+        } finally {
+            setIsAddingMember(false);
+        }
+    };
+
+    const handleRemoveTeamMember = async (memberId: string, name: string) => {
+        if (!currentUser || !entityId) return;
+        try {
+            await deleteDoc(doc(db, `users/${currentUser.uid}/entities/${entityId}/team_members`, memberId));
+            toast.success(`${name} eliminado del equipo`);
+        } catch (err) {
+            console.error('Delete member error:', err);
+            toast.error('No se pudo eliminar el miembro.');
         }
     };
 
@@ -404,9 +637,24 @@ function ConfigurationPageContent() {
     }
 
     const userId = currentUser.uid;
-    const currentEntity = entities.find((e) => e.id === entityId);
-    const isPersonal = entityType === 'persona' || currentEntity?.type === 'persona' || entityId === 'life';
     const accountName = currentEntity?.name || entityName || 'Cuenta';
+    const providers = currentUser.providerData.map((p) => p.providerId);
+    const usesGoogle = providers.includes('google.com');
+    const usesPassword = providers.includes('password');
+
+    const visibleSidebarItems = SIDEBAR_ITEMS.filter((item) => {
+        if (item.enterpriseOnly && isPersonal) return false;
+        if (!searchQuery.trim()) return true;
+        const q = searchQuery.trim().toLowerCase();
+        return item.label.toLowerCase().includes(q) || item.keywords.includes(q);
+    });
+
+    const formatAuthDate = (raw?: string) => {
+        if (!raw) return '—';
+        const d = new Date(raw);
+        if (Number.isNaN(d.getTime())) return raw;
+        return d.toLocaleDateString('es-ES', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    };
 
     return (
         <div className="h-screen overflow-hidden bg-black text-white selection:bg-blue-500/30 font-sans flex relative">
@@ -427,41 +675,32 @@ function ConfigurationPageContent() {
                     <h1 className="text-xl font-medium tracking-wide">Ajustes</h1>
                 </div>
 
-                <div className="px-4 pb-4">
+                <div className="px-4 pb-3">
                     <button
-                        onClick={() => router.push(`/home/${routeSegment || activeEntityRoute || entityId || 'home'}`)}
-                        className="w-full flex items-center gap-3 px-4 py-3 text-sm text-gray-400 hover:text-white hover:bg-white/5 rounded-xl transition-all font-medium"
+                        onClick={() => router.push(`/home/${resolvedSlug}`)}
+                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-400 hover:text-white hover:bg-white/5 rounded-xl transition-all font-medium"
                     >
                         <ArrowLeft className="w-4 h-4" />
                         <span>Volver al menú</span>
                     </button>
                 </div>
 
-                <nav className="flex-1 px-3 space-y-1 overflow-y-auto no-scrollbar pb-6 mt-4">
-                    {SIDEBAR_ITEMS.filter((item) => {
-                        if (!searchQuery.trim()) return true;
-                        return item.label.toLowerCase().includes(searchQuery.trim().toLowerCase());
-                    }).map((item) => {
+                <nav className="flex-1 px-3 space-y-1.5 overflow-y-auto no-scrollbar pb-24 mt-3">
+                    {visibleSidebarItems.map((item) => {
                         const isActive = activeTab === item.id;
                         return (
                             <button
                                 key={item.id}
-                                onClick={() => {
-                                    if (item.href) {
-                                        router.push(item.href);
-                                    } else {
-                                        setActiveTab(item.id);
-                                    }
-                                }}
-                                className={`w-full flex items-center gap-4 px-4 py-3 rounded-full transition-all text-[15px] font-medium ${isActive
-                                        ? 'bg-[#3C4043] text-white'
-                                        : 'text-[#E8EAED] hover:bg-[#3C4043]/50'
+                                onClick={() => setActiveTab(item.id)}
+                                className={`w-full flex items-center gap-3.5 px-3.5 py-2.5 rounded-full transition-all text-[14px] font-medium ${isActive
+                                    ? 'bg-[#3C4043] text-white'
+                                    : 'text-[#E8EAED] hover:bg-[#3C4043]/50'
                                     }`}
                             >
                                 <div className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${item.bg}`}>
-                                    <item.icon className={`w-4 h-4 ${item.color} ${isActive ? 'opacity-100' : ''}`} />
+                                    <item.icon className={`w-4 h-4 ${item.color}`} />
                                 </div>
-                                <span className="tracking-wide text-left leading-snug">{item.label}</span>
+                                <span className="tracking-wide text-left leading-snug truncate">{item.label}</span>
                             </button>
                         );
                     })}
@@ -471,7 +710,7 @@ function ConfigurationPageContent() {
             {/* Main Content Area */}
             <main className="flex-1 h-full overflow-y-auto relative z-10">
                 {/* Top Right Identity Switcher */}
-                <div className="absolute top-8 right-8 z-[2000]">
+                <div className="absolute top-6 right-6 sm:top-8 sm:right-8 z-[2000]">
                     <DropdownMenu.Root>
                         <DropdownMenu.Trigger asChild>
                             <button className="relative focus:outline-none group">
@@ -513,7 +752,6 @@ function ConfigurationPageContent() {
                                     <p className="text-xs text-blue-400 font-medium">Cuenta activa: {accountName}</p>
                                 </div>
 
-                                {/* Entities List (Switcher) */}
                                 <div className="max-h-[200px] overflow-y-auto no-scrollbar p-2">
                                     <p className="text-[9px] font-bold text-white/30 tracking-widest uppercase px-4 py-2">Cambiar cuenta</p>
                                     {entities.map(ent => (
@@ -536,7 +774,6 @@ function ConfigurationPageContent() {
                                     ))}
                                 </div>
 
-                                {/* Footer Logout */}
                                 <div className="p-2 border-t border-white/5 bg-black/20">
                                     <DropdownMenu.Item
                                         onClick={handleLogout}
@@ -551,21 +788,39 @@ function ConfigurationPageContent() {
                     </DropdownMenu.Root>
                 </div>
 
-                <div className="max-w-5xl mx-auto px-6 py-12 md:py-20 lg:px-12">
+                {/* Mobile Navigation Pills */}
+                <div className="md:hidden px-4 pt-5 pb-2 flex items-center gap-2 overflow-x-auto no-scrollbar border-b border-white/5">
+                    <button
+                        onClick={() => router.push(`/home/${resolvedSlug}`)}
+                        className="shrink-0 flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/5 text-xs text-gray-300"
+                    >
+                        <ArrowLeft className="w-3.5 h-3.5" /> Menú
+                    </button>
+                    {visibleSidebarItems.map((item) => (
+                        <button
+                            key={item.id}
+                            onClick={() => setActiveTab(item.id)}
+                            className={`shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${activeTab === item.id ? 'bg-blue-600 text-white' : 'bg-white/5 text-gray-300'}`}
+                        >
+                            {item.label}
+                        </button>
+                    ))}
+                </div>
+
+                <div className="max-w-5xl mx-auto px-6 pt-10 pb-36 md:pt-14 lg:px-12">
 
                     {/* Header Avatar & Search */}
-                    <div className="flex flex-col items-center mb-16">
+                    <div className="flex flex-col items-center mb-12">
                         <input type="file" ref={fileInputRef} hidden accept="image/*" onChange={handleImageUpload} />
                         <motion.div
                             onClick={() => fileInputRef.current?.click()}
                             initial={{ scale: 0.9, opacity: 0 }}
                             animate={{ scale: 1, opacity: 1 }}
-                            className={`w-24 h-24 rounded-full bg-gradient-to-br from-gray-800 to-gray-900 border border-white/10 p-1 mb-6 relative group cursor-pointer ${isUploadingPhoto ? 'animate-pulse' : ''}`}
+                            className={`w-24 h-24 rounded-full bg-gradient-to-br from-gray-800 to-gray-900 border border-white/10 p-1 mb-5 relative group cursor-pointer ${isUploadingPhoto ? 'animate-pulse' : ''}`}
                         >
                             <div className="w-full h-full rounded-full bg-black flex items-center justify-center overflow-hidden relative">
                                 {(() => {
                                     const photoUrl = currentEntity?.logoUrl || (isPersonal ? currentUser?.photoURL : null);
-
                                     if (photoUrl) {
                                         return <img src={photoUrl} alt="Foto de la cuenta" className="w-full h-full object-cover" />;
                                     }
@@ -585,10 +840,8 @@ function ConfigurationPageContent() {
                             </div>
                         </motion.div>
 
-                        <h2 className="text-3xl font-light mb-2 tracking-wide">
-                            {accountName}
-                        </h2>
-                        <p className="text-[11px] uppercase tracking-[0.2em] text-blue-400 font-bold mb-10">
+                        <h2 className="text-3xl font-light mb-1.5 tracking-wide">{accountName}</h2>
+                        <p className="text-[11px] uppercase tracking-[0.2em] text-blue-400 font-bold mb-8">
                             {isPersonal ? 'Perfil personal · no requiere plan' : 'Cuenta de empresa · plan de mensajería'}
                         </p>
 
@@ -597,27 +850,134 @@ function ConfigurationPageContent() {
                             <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-blue-500 transition-colors" />
                             <input
                                 type="text"
-                                placeholder="Buscar perfil o plan"
+                                placeholder="Buscar en ajustes (perfil, plan, seguridad, privacidad...)"
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
-                                className="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 text-sm text-white focus:outline-none focus:border-blue-500/50 focus:bg-white/10 transition-all font-light placeholder:text-gray-600"
+                                className="w-full bg-white/5 border border-white/10 rounded-2xl py-3.5 pl-12 pr-6 text-sm text-white focus:outline-none focus:border-blue-500/50 focus:bg-white/10 transition-all font-light placeholder:text-gray-500"
                             />
                         </div>
                     </div>
 
                     {/* Dynamic Tab Content */}
                     <AnimatePresence mode="wait">
+                        {/* TAB 1: PERFIL */}
+                        {activeTab === 'profile' && (
+                            <motion.div
+                                key="profile"
+                                initial={{ opacity: 0, y: 16 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -16 }}
+                                transition={{ duration: 0.25 }}
+                                className="w-full max-w-4xl mx-auto space-y-8"
+                            >
+                                <div>
+                                    <h3 className="text-xl font-medium text-white mb-2">Datos de la cuenta</h3>
+                                    <p className="text-sm text-gray-400 leading-relaxed font-light">
+                                        Datos de contacto y preferencias de <span className="text-white font-medium">{accountName}</span>. Se guardan solo en esta cuenta.
+                                    </p>
+                                </div>
+
+                                <form onSubmit={handleSaveProfile} className="space-y-6">
+                                    <div className="p-6 sm:p-8 rounded-3xl bg-white/[0.04] border border-white/10 backdrop-blur-xl space-y-6">
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                            <div className="space-y-2">
+                                                <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Email de Contacto Privado</label>
+                                                <input
+                                                    type="email"
+                                                    value={profileData.contactEmail}
+                                                    onChange={e => setProfileData({ ...profileData, contactEmail: e.target.value })}
+                                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3.5 text-sm focus:border-blue-500/50 focus:outline-none transition-colors"
+                                                    placeholder="ceo@empresa.com"
+                                                />
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Teléfono (WhatsApp/Llamadas)</label>
+                                                <input
+                                                    type="tel"
+                                                    value={profileData.phone}
+                                                    onChange={e => setProfileData({ ...profileData, phone: e.target.value })}
+                                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3.5 text-sm focus:border-blue-500/50 focus:outline-none transition-colors"
+                                                    placeholder="+1 (555) 000-0000"
+                                                />
+                                            </div>
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Website Oficial</label>
+                                            <input
+                                                type="url"
+                                                value={profileData.website}
+                                                onChange={e => setProfileData({ ...profileData, website: e.target.value })}
+                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3.5 text-sm focus:border-blue-500/50 focus:outline-none transition-colors"
+                                                placeholder="https://elizmey.system"
+                                            />
+                                        </div>
+
+                                        <div className="space-y-2">
+                                            <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Dirección de Operaciones</label>
+                                            <textarea
+                                                rows={3}
+                                                value={profileData.address}
+                                                onChange={e => setProfileData({ ...profileData, address: e.target.value })}
+                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-3.5 text-sm focus:border-blue-500/50 focus:outline-none transition-colors resize-none"
+                                                placeholder="Dirección comercial o de oficina..."
+                                            />
+                                        </div>
+
+                                        <div className="pt-4 border-t border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                            <div className="flex items-center gap-3">
+                                                <Globe className="w-4 h-4 text-blue-400" />
+                                                <div>
+                                                    <p className="text-sm font-medium text-white">Idioma de la plataforma</p>
+                                                    <p className="text-xs text-gray-400">Aplica a los textos generales de la interfaz.</p>
+                                                </div>
+                                            </div>
+                                            <div className="inline-flex rounded-xl bg-black/50 border border-white/10 p-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setLanguage('es'); toast.success('Idioma cambiado a Español'); }}
+                                                    className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${language === 'es' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
+                                                >
+                                                    Español
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => { setLanguage('en'); toast.success('Language switched to English'); }}
+                                                    className={`px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all ${language === 'en' ? 'bg-blue-600 text-white' : 'text-gray-400 hover:text-white'}`}
+                                                >
+                                                    English
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex justify-end">
+                                        <button
+                                            type="submit"
+                                            disabled={isSavingProfile}
+                                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium px-8 py-3.5 rounded-xl shadow-lg shadow-blue-500/20 transition-all flex items-center gap-2"
+                                        >
+                                            {isSavingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                                            <span>{isSavingProfile ? 'Guardando...' : 'Guardar Información'}</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </motion.div>
+                        )}
+
+                        {/* TAB 2: PLAN Y FACTURACIÓN */}
                         {activeTab === 'billing' && (
                             <motion.div
                                 key="billing"
-                                initial={{ opacity: 0, y: 20 }}
+                                initial={{ opacity: 0, y: 16 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -20 }}
-                                transition={{ duration: 0.3 }}
+                                exit={{ opacity: 0, y: -16 }}
+                                transition={{ duration: 0.25 }}
                                 className="w-full max-w-4xl mx-auto space-y-8"
                             >
                                 <div className="mb-8">
-                                    <h3 className="text-xl font-medium text-white mb-2">Plan de mensajería</h3>
+                                    <h3 className="text-xl font-medium text-white mb-2">Plan y facturación</h3>
                                     <p className="text-sm text-gray-400 leading-relaxed font-light">
                                         {isPersonal
                                             ? 'Un perfil personal no paga plan. El número, los bots y las campañas viven en una cuenta de empresa.'
@@ -626,8 +986,6 @@ function ConfigurationPageContent() {
                                 </div>
 
                                 <div className="flex flex-col gap-4">
-
-                                    {/* Subscriptions */}
                                     <div className="flex flex-col rounded-[24px] bg-[#202124] transition-colors border border-transparent hover:border-white/5 overflow-hidden">
                                         <div
                                             onClick={() => {
@@ -670,47 +1028,47 @@ function ConfigurationPageContent() {
                                                 >
                                                     <div className="p-6 pt-0 md:pl-[84px]">
                                                         {loadingSub ? (
-                                                                <div className="flex items-center gap-3 text-gray-400 py-4">
-                                                                    <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
-                                                                    <span className="text-sm font-medium">Cargando detalles de suscripción...</span>
-                                                                </div>
-                                                            ) : isPersonal ? (
-                                                                <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#1A1C1E] p-8">
-                                                                    <h4 className="text-lg font-medium text-white mb-2">Perfil personal libre</h4>
-                                                                    <p className="text-sm text-gray-400 mb-6">
-                                                                        No hace falta un plan. Para conectar un número de empresa, crear bots y lanzar campañas, usa una cuenta de empresa.
-                                                                    </p>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => router.push('/home')}
-                                                                        className="px-8 py-3 bg-white/10 hover:bg-white/15 text-white text-sm font-semibold rounded-full transition-all"
-                                                                    >
-                                                                        Ver mis cuentas
-                                                                    </button>
-                                                                </div>
-                                                            ) : hasActiveSubscription && userId ? (
-                                                                <ActiveSubCard
-                                                                    details={subDetails}
-                                                                    userId={userId}
-                                                                    entityId={entityId}
-                                                                    onSubscriptionChange={fetchSubDetails}
-                                                                />
-                                                            ) : (
-                                                                <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#1A1C1E] p-8 text-center">
-                                                                    <CreditCard className="w-10 h-10 text-blue-400 mx-auto mb-4" />
-                                                                    <h4 className="text-lg font-medium text-white mb-2">Esta cuenta no tiene un plan vigente</h4>
-                                                                    <p className="text-sm text-gray-400 mb-6">
-                                                                        Starter cubre la bandeja y los chatbots. Standard suma campañas y audiencias. Pro y Enterprise abren todos los módulos de mensajería. Se paga con tarjeta o con Solana.
-                                                                    </p>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => router.push(`/subscriptions?entityId=${encodeURIComponent(entityId)}`)}
-                                                                        className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-full transition-all"
-                                                                    >
-                                                                        Elegir plan
-                                                                    </button>
-                                                                </div>
-                                                            )}
+                                                            <div className="flex items-center gap-3 text-gray-400 py-4">
+                                                                <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
+                                                                <span className="text-sm font-medium">Cargando detalles de suscripción...</span>
+                                                            </div>
+                                                        ) : isPersonal ? (
+                                                            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#1A1C1E] p-8">
+                                                                <h4 className="text-lg font-medium text-white mb-2">Perfil personal libre</h4>
+                                                                <p className="text-sm text-gray-400 mb-6">
+                                                                    No hace falta un plan. Para conectar un número de empresa, crear bots y lanzar campañas, usa una cuenta de empresa.
+                                                                </p>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => router.push('/home')}
+                                                                    className="px-8 py-3 bg-white/10 hover:bg-white/15 text-white text-sm font-semibold rounded-full transition-all"
+                                                                >
+                                                                    Ver mis cuentas
+                                                                </button>
+                                                            </div>
+                                                        ) : hasActiveSubscription && userId ? (
+                                                            <ActiveSubCard
+                                                                details={subDetails}
+                                                                userId={userId}
+                                                                entityId={entityId}
+                                                                onSubscriptionChange={fetchSubDetails}
+                                                            />
+                                                        ) : (
+                                                            <div className="w-full max-w-2xl rounded-2xl border border-white/10 bg-[#1A1C1E] p-8 text-center">
+                                                                <CreditCard className="w-10 h-10 text-blue-400 mx-auto mb-4" />
+                                                                <h4 className="text-lg font-medium text-white mb-2">Esta cuenta no tiene un plan vigente</h4>
+                                                                <p className="text-sm text-gray-400 mb-6">
+                                                                    Starter cubre la bandeja y los chatbots. Standard suma campañas y audiencias. Pro y Enterprise abren todos los módulos de mensajería. Se paga con tarjeta o con Solana.
+                                                                </p>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => router.push(`/subscriptions?entityId=${encodeURIComponent(entityId)}`)}
+                                                                    className="px-8 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-full transition-all"
+                                                                >
+                                                                    Elegir plan
+                                                                </button>
+                                                            </div>
+                                                        )}
                                                     </div>
                                                 </motion.div>
                                             )}
@@ -720,98 +1078,355 @@ function ConfigurationPageContent() {
                             </motion.div>
                         )}
 
-                        {activeTab === 'profile' && (
+                        {/* TAB 3: SEGURIDAD (Inicio de sesión + Verificación + Contraseña fusionados) */}
+                        {activeTab === 'security' && (
                             <motion.div
-                                key="profile"
-                                initial={{ opacity: 0, y: 20 }}
+                                key="security"
+                                initial={{ opacity: 0, y: 16 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                exit={{ opacity: 0, y: -20 }}
-                                transition={{ duration: 0.3 }}
-                                className="w-full max-w-4xl mx-auto space-y-8"
+                                exit={{ opacity: 0, y: -16 }}
+                                transition={{ duration: 0.25 }}
+                                className="w-full max-w-4xl mx-auto space-y-6"
                             >
-                                <div className="mb-8">
-                                    <h3 className="text-xl font-medium text-white mb-2">Datos de la cuenta</h3>
-                                    <p className="text-sm text-gray-400 leading-relaxed font-light">
-                                        Datos de contacto de <span className="text-white font-medium">{accountName}</span>. Se guardan solo en esta cuenta.
+                                <div>
+                                    <h3 className="text-xl font-medium text-white mb-2">Seguridad y acceso</h3>
+                                    <p className="text-sm text-gray-400 font-light">
+                                        Verificación de correo, método de inicio de sesión, restablecimiento de contraseña y control de sesión.
                                     </p>
                                 </div>
 
-                                <form onSubmit={handleSaveProfile} className="space-y-6">
-                                    <div className="p-8 rounded-3xl bg-white/5 border border-white/10 backdrop-blur-xl space-y-8">
-
-                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Email de Contacto Privado</label>
-                                                <input
-                                                    type="email"
-                                                    value={profileData.contactEmail}
-                                                    onChange={e => setProfileData({ ...profileData, contactEmail: e.target.value })}
-                                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 text-sm focus:border-blue-500/50 focus:outline-none transition-colors"
-                                                    placeholder="ceo@empresa.com"
-                                                />
+                                <div className="rounded-3xl border border-white/10 bg-white/[0.04] divide-y divide-white/5 overflow-hidden">
+                                    {/* Correo y verificación */}
+                                    <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                        <div className="flex items-start gap-4">
+                                            <div className="w-10 h-10 rounded-2xl bg-blue-500/10 border border-blue-500/20 flex items-center justify-center shrink-0">
+                                                <Mail className="w-5 h-5 text-blue-400" />
                                             </div>
-
-                                            <div className="space-y-2">
-                                                <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Teléfono (WhatsApp/Llamadas)</label>
-                                                <input
-                                                    type="tel"
-                                                    value={profileData.phone}
-                                                    onChange={e => setProfileData({ ...profileData, phone: e.target.value })}
-                                                    className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 text-sm focus:border-blue-500/50 focus:outline-none transition-colors"
-                                                    placeholder="+1 (555) 000-0000"
-                                                />
+                                            <div>
+                                                <div className="flex items-center gap-2">
+                                                    <h4 className="text-sm font-medium text-white">Correo de acceso</h4>
+                                                    {currentUser.emailVerified ? (
+                                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                                            Verificado
+                                                        </span>
+                                                    ) : (
+                                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                                                            Sin verificar
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <p className="text-xs text-gray-400 mt-1">{currentUser.email}</p>
                                             </div>
                                         </div>
-
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Website Oficial</label>
-                                            <input
-                                                type="url"
-                                                value={profileData.website}
-                                                onChange={e => setProfileData({ ...profileData, website: e.target.value })}
-                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 text-sm focus:border-blue-500/50 focus:outline-none transition-colors"
-                                                placeholder="https://elizmey.system"
-                                            />
-                                        </div>
-
-                                        <div className="space-y-2">
-                                            <label className="text-xs font-bold uppercase tracking-widest text-gray-400">Dirección de Operaciones</label>
-                                            <textarea
-                                                rows={3}
-                                                value={profileData.address}
-                                                onChange={e => setProfileData({ ...profileData, address: e.target.value })}
-                                                className="w-full bg-black/40 border border-white/10 rounded-xl px-4 py-4 text-sm focus:border-blue-500/50 focus:outline-none transition-colors resize-none"
-                                                placeholder="123 Financial District..."
-                                            />
-                                        </div>
-
+                                        {!currentUser.emailVerified && (
+                                            <button
+                                                type="button"
+                                                onClick={handleSendVerification}
+                                                disabled={sendingVerify}
+                                                className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-medium text-white disabled:opacity-50 transition-colors"
+                                            >
+                                                {sendingVerify ? 'Enviando...' : 'Enviar verificación'}
+                                            </button>
+                                        )}
                                     </div>
 
-                                    <div className="flex justify-end">
+                                    {/* Proveedores */}
+                                    <div className="p-6 flex items-start gap-4">
+                                        <div className="w-10 h-10 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
+                                            <ShieldCheck className="w-5 h-5 text-cyan-400" />
+                                        </div>
+                                        <div>
+                                            <h4 className="text-sm font-medium text-white">Método de inicio de sesión</h4>
+                                            <p className="text-xs text-gray-400 mt-1">
+                                                {usesGoogle && usesPassword
+                                                    ? 'Google + Correo y contraseña'
+                                                    : usesGoogle
+                                                        ? 'Inicio de sesión con Google (OAuth 2.0)'
+                                                        : 'Correo y contraseña'}
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    {/* Contraseña (fusionado aquí) */}
+                                    <div className="p-6 space-y-4">
+                                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                            <div className="flex items-start gap-4">
+                                                <div className="w-10 h-10 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center shrink-0">
+                                                    <Lock className="w-5 h-5 text-indigo-400" />
+                                                </div>
+                                                <div>
+                                                    <h4 className="text-sm font-medium text-white">Contraseña</h4>
+                                                    <p className="text-xs text-gray-400 mt-1">
+                                                        Envía un enlace seguro a <span className="text-gray-200">{currentUser.email}</span> para crear o cambiar tu contraseña.
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                onClick={handleSendPasswordReset}
+                                                disabled={sendingReset}
+                                                className="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-xs font-semibold text-white transition-all inline-flex items-center gap-2 shrink-0"
+                                            >
+                                                {sendingReset ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Key className="w-3.5 h-3.5" />}
+                                                {sendingReset ? 'Enviando...' : 'Restablecer contraseña'}
+                                            </button>
+                                        </div>
+
+                                        {usesGoogle && !usesPassword && (
+                                            <div className="rounded-2xl bg-blue-500/10 border border-blue-500/20 px-4 py-3 flex items-start gap-2.5 text-xs text-blue-200">
+                                                <AlertCircle className="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
+                                                <span>Inicias sesión con Google. Si solicitas el enlace, también podrás usar contraseña directa.</span>
+                                            </div>
+                                        )}
+
+                                        {resetSentAt && (
+                                            <p className="text-xs text-emerald-400 flex items-center gap-1.5">
+                                                <CheckCircle2 className="w-4 h-4" />
+                                                Enlace enviado hoy a las {resetSentAt}. Revisa tu bandeja de entrada.
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Registro de actividad */}
+                                    <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+                                        <div className="rounded-2xl bg-black/40 border border-white/5 p-4">
+                                            <span className="text-gray-500 uppercase tracking-wider text-[10px]">Último inicio de sesión</span>
+                                            <p className="text-white font-medium mt-1">{formatAuthDate(currentUser.metadata.lastSignInTime)}</p>
+                                        </div>
+                                        <div className="rounded-2xl bg-black/40 border border-white/5 p-4">
+                                            <span className="text-gray-500 uppercase tracking-wider text-[10px]">Cuenta creada</span>
+                                            <p className="text-white font-medium mt-1">{formatAuthDate(currentUser.metadata.creationTime)}</p>
+                                        </div>
+                                    </div>
+
+                                    {/* UID + Cerrar sesión */}
+                                    <div className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-black/20">
+                                        <div className="flex items-center gap-2 text-xs text-gray-400">
+                                            <span>ID de usuario:</span>
+                                            <code className="px-2 py-1 rounded bg-white/5 text-gray-200 font-mono text-[11px]">{userId}</code>
+                                            <button
+                                                type="button"
+                                                onClick={() => { navigator.clipboard.writeText(userId); toast.success('ID copiado'); }}
+                                                className="p-1 text-gray-400 hover:text-white"
+                                                title="Copiar UID"
+                                            >
+                                                <Copy className="w-3.5 h-3.5" />
+                                            </button>
+                                        </div>
                                         <button
-                                            type="submit"
-                                            disabled={isSavingProfile}
-                                            className="bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium px-8 py-4 rounded-xl shadow-lg shadow-blue-500/20 transition-all flex items-center gap-2"
+                                            type="button"
+                                            onClick={handleLogout}
+                                            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-300 text-xs font-medium transition-colors"
                                         >
-                                            {isSavingProfile ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
-                                            <span>{isSavingProfile ? 'Sincronizando...' : 'Guardar Información'}</span>
+                                            <LogOut className="w-3.5 h-3.5" />
+                                            Cerrar sesión en este dispositivo
                                         </button>
                                     </div>
-                                </form>
+                                </div>
                             </motion.div>
                         )}
 
-                        {activeTab !== 'billing' && activeTab !== 'profile' && (
+                        {/* TAB 4: PRIVACIDAD Y DATOS */}
+                        {activeTab === 'privacy' && (
                             <motion.div
-                                key="placeholder"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                exit={{ opacity: 0 }}
-                                className="w-full max-w-4xl mx-auto flex flex-col items-center justify-center py-20 opacity-50"
+                                key="privacy"
+                                initial={{ opacity: 0, y: 16 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -16 }}
+                                transition={{ duration: 0.25 }}
+                                className="w-full max-w-4xl mx-auto space-y-6"
                             >
-                                <FlaskConical className="w-12 h-12 text-gray-500 mb-6" />
-                                <h3 className="text-lg font-medium text-gray-400 tracking-wide">Esta sección no está disponible</h3>
-                                <p className="text-sm text-gray-600 mt-2 font-light">Elige Plan o Perfil.</p>
+                                <div>
+                                    <h3 className="text-xl font-medium text-white mb-2">Privacidad y datos</h3>
+                                    <p className="text-sm text-gray-400 font-light">
+                                        Controla el contexto de Lucy IA, tus notificaciones, la exportación de datos y las políticas legales requeridas por Meta.
+                                    </p>
+                                </div>
+
+                                <div className="rounded-3xl border border-white/10 bg-white/[0.04] divide-y divide-white/5 overflow-hidden">
+                                    {[
+                                        {
+                                            key: 'lucyContextEnabled' as const,
+                                            title: 'Contexto inteligente para Lucy IA',
+                                            desc: 'Permite que Lucy utilice el contexto de esta cuenta para redactar respuestas y sugerir flujos.',
+                                            icon: Sparkles,
+                                        },
+                                        {
+                                            key: 'emailNotifications' as const,
+                                            title: 'Notificaciones por correo',
+                                            desc: 'Recibe alertas sobre renovaciones, campañas completadas y eventos de seguridad.',
+                                            icon: Mail,
+                                        },
+                                    ].map((pref) => {
+                                        const active = privacyPrefs[pref.key];
+                                        return (
+                                            <div key={pref.key} className="p-6 flex items-center justify-between gap-4">
+                                                <div className="flex items-start gap-4">
+                                                    <div className="w-10 h-10 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center shrink-0">
+                                                        <pref.icon className="w-4 h-4 text-purple-300" />
+                                                    </div>
+                                                    <div>
+                                                        <h4 className="text-sm font-medium text-white">{pref.title}</h4>
+                                                        <p className="text-xs text-gray-400 mt-0.5">{pref.desc}</p>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    type="button"
+                                                    disabled={isSavingPrivacy}
+                                                    onClick={() => handleTogglePrivacy(pref.key)}
+                                                    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${active ? 'bg-blue-600' : 'bg-white/15'}`}
+                                                >
+                                                    <span
+                                                        className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${active ? 'translate-x-6' : 'translate-x-1'}`}
+                                                    />
+                                                </button>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 flex items-center justify-between gap-4">
+                                        <div>
+                                            <h4 className="text-sm font-medium text-white">Descargar tus datos</h4>
+                                            <p className="text-xs text-gray-400 mt-0.5">Exporta el perfil y preferencias de esta cuenta en JSON.</p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            onClick={handleExportAccountData}
+                                            className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-xs font-medium text-white inline-flex items-center gap-1.5 shrink-0"
+                                        >
+                                            <Download className="w-3.5 h-3.5" /> Exportar
+                                        </button>
+                                    </div>
+
+                                    <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 flex flex-col justify-center gap-2">
+                                        <h4 className="text-sm font-medium text-white">Documentos legales</h4>
+                                        <div className="flex flex-wrap gap-3 text-xs text-blue-400">
+                                            <button type="button" onClick={() => router.push('/privacy')} className="hover:underline inline-flex items-center gap-1">
+                                                <FileText className="w-3 h-3" /> Privacidad
+                                            </button>
+                                            <button type="button" onClick={() => router.push('/terms')} className="hover:underline inline-flex items-center gap-1">
+                                                <FileText className="w-3 h-3" /> Términos
+                                            </button>
+                                            <button type="button" onClick={() => router.push('/data-deletion')} className="hover:underline inline-flex items-center gap-1 text-rose-400">
+                                                <Trash2 className="w-3 h-3" /> Eliminación de datos
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </motion.div>
+                        )}
+
+                        {/* TAB 5: EQUIPO (Solo cuentas de Empresa) */}
+                        {activeTab === 'team' && !isPersonal && (
+                            <motion.div
+                                key="team"
+                                initial={{ opacity: 0, y: 16 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                exit={{ opacity: 0, y: -16 }}
+                                transition={{ duration: 0.25 }}
+                                className="w-full max-w-4xl mx-auto space-y-6"
+                            >
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <div>
+                                        <h3 className="text-xl font-medium text-white mb-1">Equipo</h3>
+                                        <p className="text-sm text-gray-400 font-light">
+                                            Gestiona los colaboradores registrados en <span className="text-white font-medium">{accountName}</span>.
+                                        </p>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={() => router.push(`/home/${resolvedSlug}/organigrama`)}
+                                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white shrink-0"
+                                    >
+                                        Ver organigrama <ArrowUpRight className="w-3.5 h-3.5" />
+                                    </button>
+                                </div>
+
+                                <form onSubmit={handleAddTeamMember} className="rounded-3xl border border-white/10 bg-white/[0.04] p-5 sm:p-6">
+                                    <h4 className="text-xs font-bold uppercase tracking-widest text-gray-400 mb-4">Agregar miembro al equipo</h4>
+                                    <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+                                        <input
+                                            type="text"
+                                            value={newMemberName}
+                                            onChange={(e) => setNewMemberName(e.target.value)}
+                                            placeholder="Nombre completo"
+                                            className="sm:col-span-4 bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:border-blue-500/50 focus:outline-none"
+                                        />
+                                        <input
+                                            type="email"
+                                            value={newMemberEmail}
+                                            onChange={(e) => setNewMemberEmail(e.target.value)}
+                                            placeholder="correo@empresa.com"
+                                            className="sm:col-span-4 bg-black/40 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white focus:border-blue-500/50 focus:outline-none"
+                                        />
+                                        <select
+                                            value={newMemberRole}
+                                            onChange={(e) => setNewMemberRole(e.target.value)}
+                                            className="sm:col-span-2 bg-black/60 border border-white/10 rounded-xl px-3 py-2.5 text-sm text-white focus:border-blue-500/50 focus:outline-none"
+                                        >
+                                            <option value="Administrador">Admin</option>
+                                            <option value="Agente">Agente</option>
+                                            <option value="Analista">Analista</option>
+                                        </select>
+                                        <button
+                                            type="submit"
+                                            disabled={isAddingMember}
+                                            className="sm:col-span-2 bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white rounded-xl px-4 py-2.5 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+                                        >
+                                            {isAddingMember ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                                            Agregar
+                                        </button>
+                                    </div>
+                                </form>
+
+                                <div className="rounded-3xl border border-white/10 bg-white/[0.03] divide-y divide-white/5 overflow-hidden">
+                                    <div className="p-5 flex items-center justify-between gap-4">
+                                        <div className="flex items-center gap-3.5 min-w-0">
+                                            <Avatar className="w-10 h-10 border border-white/10">
+                                                <AvatarImage src={currentUser.photoURL || ''} />
+                                                <AvatarFallback className="bg-blue-600 text-xs font-bold">
+                                                    {currentUser.displayName?.[0] || currentUser.email?.[0] || 'U'}
+                                                </AvatarFallback>
+                                            </Avatar>
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-medium text-white truncate">{currentUser.displayName || accountName}</p>
+                                                <p className="text-xs text-gray-400 truncate">{currentUser.email}</p>
+                                            </div>
+                                        </div>
+                                        <span className="px-3 py-1 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-blue-500/15 text-blue-300 border border-blue-500/30 shrink-0">
+                                            Propietario
+                                        </span>
+                                    </div>
+
+                                    {teamMembers.map((member) => (
+                                        <div key={member.id} className="p-5 flex items-center justify-between gap-4">
+                                            <div className="flex items-center gap-3.5 min-w-0">
+                                                <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center text-sm font-semibold text-white shrink-0">
+                                                    {member.name?.[0]?.toUpperCase() || '?'}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-medium text-white truncate">{member.name}</p>
+                                                    <p className="text-xs text-gray-400 truncate">{member.email}</p>
+                                                </div>
+                                            </div>
+                                            <div className="flex items-center gap-3 shrink-0">
+                                                <span className="px-2.5 py-1 rounded-full text-[10px] font-medium bg-white/5 border border-white/10 text-gray-300">
+                                                    {member.role}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleRemoveTeamMember(member.id, member.name)}
+                                                    className="p-2 rounded-lg text-gray-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors"
+                                                    title="Eliminar miembro"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
                             </motion.div>
                         )}
                     </AnimatePresence>

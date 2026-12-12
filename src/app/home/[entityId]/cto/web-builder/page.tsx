@@ -104,7 +104,7 @@ function WebBuilderContent() {
     }, [searchParams, currentUser, activeEntity]);
 
     // AI Config
-    const [selectedModel, setSelectedModel] = useState("Gemini 2.0 Flash");
+    const [selectedModel, setSelectedModel] = useState("Lucy Core");
     const [reasoningLevel, setReasoningLevel] = useState<ReasoningLevel>("medium");
 
     // Runtime Monitoring (Bridge between Visor and Editor)

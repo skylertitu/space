@@ -19,7 +19,16 @@ function normalizePrivateKey(raw: string): string {
     }
     return privateKey;
 }
-let isCredentialed = false;
+const GLOBAL_CREDENTIALED_KEY = '__elizmey_firebase_admin_credentialed__';
+let isCredentialed = Boolean(
+    (globalThis as Record<string, unknown>)[GLOBAL_CREDENTIALED_KEY] ||
+    admin.apps[0]?.options?.credential
+);
+
+const markCredentialed = () => {
+    isCredentialed = true;
+    (globalThis as Record<string, unknown>)[GLOBAL_CREDENTIALED_KEY] = true;
+};
 
 if (!admin.apps.length) {
     try {
@@ -53,7 +62,7 @@ if (!admin.apps.length) {
                 });
                 console.log(`[Firebase Admin] 🏆 SUCCESS: Initialized from BASE64 ENV (Ultra-Safe Mode).`);
                 initialized = true;
-                isCredentialed = true;
+                markCredentialed();
             } catch (b64Err: any) {
                 console.error('[Firebase Admin] ❌ Error initializing from BASE64 ENV:', b64Err.message);
             }
@@ -73,7 +82,7 @@ if (!admin.apps.length) {
                 });
                 console.log('[Firebase Admin] ✅ SUCCESS: Initialized from FIREBASE_CLIENT_EMAIL + FIREBASE_PRIVATE_KEY.');
                 initialized = true;
-                isCredentialed = true;
+                markCredentialed();
             } catch (splitKeyErr: any) {
                 console.error('[Firebase Admin] ❌ Error initializing from split ENV keys:', splitKeyErr.message);
             }
@@ -143,7 +152,7 @@ if (!admin.apps.length) {
                 
                 console.log(`[Firebase Admin] ✅ SUCCESS: Initialized from ENV.`);
                 initialized = true;
-                isCredentialed = true;
+                markCredentialed();
             } catch (jsonError: any) {
                 console.error('[Firebase Admin] ❌ Error initializing from ENV (Is the object malformed?):', jsonError.message);
                 // Do not throw here, fallback to next strategy
@@ -159,7 +168,7 @@ if (!admin.apps.length) {
                 });
                 console.log(`[Firebase Admin] ✅ SUCCESS: Initialized from file (${serviceAccountPath}).`);
                 initialized = true;
-                isCredentialed = true;
+                markCredentialed();
             } catch (fileErr: any) {
                 console.error('[Firebase Admin] ❌ Error loading from serviceAccountKey.json:', fileErr.message);
             }
@@ -182,6 +191,11 @@ if (!admin.apps.length) {
 // Exportar instancias directas
 export const db = admin.firestore();
 export const auth = admin.auth();
-export const hasAdminCredentials = (): boolean => isCredentialed;
+export const hasAdminCredentials = (): boolean =>
+    Boolean(
+        isCredentialed ||
+        (globalThis as Record<string, unknown>)[GLOBAL_CREDENTIALED_KEY] ||
+        admin.apps[0]?.options?.credential
+    );
 export { admin };
 

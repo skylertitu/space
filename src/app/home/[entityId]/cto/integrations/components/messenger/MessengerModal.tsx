@@ -29,6 +29,14 @@ const MessengerModal: React.FC<MessengerModalProps> = ({ isOpen, onClose, active
     const [availablePages, setAvailablePages] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [userToken, setUserToken] = useState<string | null>(null);
+    const [selectingPageId, setSelectingPageId] = useState<string | null>(null);
+    const [showManualConnect, setShowManualConnect] = useState(false);
+    const [manualPageId, setManualPageId] = useState('');
+    const [manualPageName, setManualPageName] = useState('');
+    const [manualPageToken, setManualPageToken] = useState('');
+    const [manualLoading, setManualLoading] = useState(false);
+
+    const isSecureContext = typeof window !== 'undefined' && window.location.protocol === 'https:';
 
     const userId = currentUser?.uid;
     const entityId = activeEntity?.id || activeEntity;
@@ -52,6 +60,11 @@ const MessengerModal: React.FC<MessengerModalProps> = ({ isOpen, onClose, active
     }, [userId, entityId]);
 
     const handleConnectMessenger = async () => {
+        if (!isSecureContext) {
+            toast.info('Facebook Login requiere HTTPS. Conecta desde tu URL de Vercel o usa la conexión manual abajo.');
+            setShowManualConnect(true);
+            return;
+        }
         const toastId = toast.loading("Conectando con Facebook...");
         try {
             // @ts-ignore
@@ -76,6 +89,63 @@ const MessengerModal: React.FC<MessengerModalProps> = ({ isOpen, onClose, active
         }
     };
 
+    const handleManualConnect = async () => {
+        const cleanPageId = manualPageId.trim();
+        const cleanToken = manualPageToken.trim();
+        if (!cleanPageId || !cleanToken) {
+            toast.error('Ingresa el Page ID y el Page Access Token.');
+            return;
+        }
+        setManualLoading(true);
+        const toastId = toast.loading('Validando página en Meta...');
+        try {
+            let resolvedName = manualPageName.trim();
+            if (!resolvedName) {
+                const res = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(cleanPageId)}?fields=name&access_token=${encodeURIComponent(cleanToken)}`);
+                const info = await res.json().catch(() => ({}));
+                if (!res.ok || info.error) {
+                    toast.error(info?.error?.message || 'No se pudo validar el token con Meta.', { id: toastId });
+                    return;
+                }
+                resolvedName = info.name || `Página ${cleanPageId}`;
+            }
+
+            const isAlreadyConnected = await isIntegrationTakenByAnotherTenant('pageId', cleanPageId, userId, entityId);
+            if (isAlreadyConnected) {
+                toast.error(`Esta Fanpage (${resolvedName}) ya está vinculada a otro usuario.`, { id: toastId });
+                return;
+            }
+
+            const messengerConfig = {
+                pageId: cleanPageId,
+                pageName: resolvedName,
+                name: resolvedName,
+                accessToken: cleanToken,
+                tokenType: 'Manual',
+                status: 'Connected',
+                updatedAt: serverTimestamp(),
+            };
+
+            await setDoc(doc(db, `users/${userId}/entities/${entityId}/integrations/messenger`), messengerConfig);
+
+            const claim = await claimIntegration('messenger', userId, entityId);
+            if (!claim.ok) {
+                await deleteDoc(doc(db, `users/${userId}/entities/${entityId}/integrations/messenger`));
+                toast.error(claim.message, { id: toastId });
+                return;
+            }
+
+            setConfig(messengerConfig);
+            setIsConnected(true);
+            setShowManualConnect(false);
+            toast.success(`Messenger conectado (${resolvedName}).`, { id: toastId });
+        } catch (error) {
+            toast.error('Error al conectar Messenger manualmente.', { id: toastId });
+        } finally {
+            setManualLoading(false);
+        }
+    };
+
     const fetchAvailablePages = async (userToken: string, toastId: any) => {
         try {
             const res = await fetch(`https://graph.facebook.com/v19.0/me/accounts?access_token=${userToken}`);
@@ -94,6 +164,8 @@ const MessengerModal: React.FC<MessengerModalProps> = ({ isOpen, onClose, active
     };
 
     const handleSelectPage = async (page: any) => {
+        if (selectingPageId) return;
+        setSelectingPageId(page.id);
         const toastId = toast.loading(`Vinculando ${page.name}...`);
         try {
             if (!userToken) {
@@ -151,6 +223,8 @@ const MessengerModal: React.FC<MessengerModalProps> = ({ isOpen, onClose, active
             toast.success("Messenger conectado con token permanente.", { id: toastId });
         } catch (error) {
             toast.error("Error al guardar configuración.", { id: toastId });
+        } finally {
+            setSelectingPageId(null);
         }
     };
 
@@ -214,38 +288,122 @@ const MessengerModal: React.FC<MessengerModalProps> = ({ isOpen, onClose, active
 
                                         {isSelectingPage ? (
                                             <>
-                                                <div className="grid gap-3 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
-                                                    {availablePages.map((page) => (
-                                                        <button key={page.id} onClick={() => handleSelectPage(page)} className="group h-20 md:h-24 bg-white/5 border border-white/10 hover:border-[#0084FF]/50 rounded-[24px] md:rounded-[32px] flex items-center px-6 md:px-8 transition-all hover:bg-white/[0.07] relative overflow-hidden shrink-0">
-                                                            <div className="w-10 h-10 md:w-12 md:h-12 bg-white/5 rounded-2xl flex items-center justify-center mr-4 md:mr-6 group-hover:bg-[#0084FF]/20 transition-colors">
-                                                                <span className="text-base md:text-lg font-bold text-white/40 group-hover:text-[#0084FF]">FB</span>
-                                                            </div>
-                                                            <div className="text-left">
-                                                                <p className="text-base md:text-lg font-light text-white leading-none mb-1">{page.name}</p>
-                                                                <span className="text-[8px] md:text-[9px] text-white/20 uppercase tracking-widest font-mono">ID: {page.id}</span>
-                                                            </div>
-                                                            <ArrowRight className="w-4 h-4 md:w-5 md:h-5 text-white/10 ml-auto group-hover:text-[#0084FF] group-hover:translate-x-1 transition-all" />
-                                                        </button>
-                                                    ))}
+                                                <div className="mb-5">
+                                                    <h3 className="text-lg font-medium text-white">Selecciona tu página para conectar</h3>
+                                                    <p className="text-xs text-white/50 mt-1">
+                                                        Haz clic en la página de Facebook para guardar el token permanente y activar Messenger.
+                                                    </p>
+                                                </div>
+                                                <div className="grid gap-3 max-h-[320px] overflow-y-auto pr-2 custom-scrollbar">
+                                                    {availablePages.map((page) => {
+                                                        const isBusy = selectingPageId === page.id;
+                                                        return (
+                                                            <button
+                                                                key={page.id}
+                                                                type="button"
+                                                                disabled={Boolean(selectingPageId)}
+                                                                onClick={() => handleSelectPage(page)}
+                                                                className="group h-20 md:h-24 bg-white/5 border border-white/10 hover:border-[#0084FF]/60 rounded-[24px] md:rounded-[32px] flex items-center px-6 md:px-8 transition-all hover:bg-white/[0.08] relative overflow-hidden shrink-0 disabled:opacity-60"
+                                                            >
+                                                                <div className="w-10 h-10 md:w-12 md:h-12 bg-[#0084FF]/15 rounded-2xl flex items-center justify-center mr-4 md:mr-6 group-hover:bg-[#0084FF]/25 transition-colors">
+                                                                    <span className="text-base md:text-lg font-bold text-[#0084FF]">FB</span>
+                                                                </div>
+                                                                <div className="text-left">
+                                                                    <p className="text-base md:text-lg font-medium text-white leading-none mb-1">{page.name}</p>
+                                                                    <span className="text-[9px] text-white/40 uppercase tracking-widest font-mono">
+                                                                        {isBusy ? 'Conectando...' : `ID: ${page.id} · Clic para vincular`}
+                                                                    </span>
+                                                                </div>
+                                                                <ArrowRight className="w-4 h-4 md:w-5 md:h-5 text-white/40 ml-auto group-hover:text-[#0084FF] group-hover:translate-x-1 transition-all" />
+                                                            </button>
+                                                        );
+                                                    })}
                                                 </div>
                                                 <button onClick={() => setIsSelectingPage(false)} className="mt-6 md:mt-8 text-[9px] md:text-[10px] text-white/40 hover:text-white uppercase tracking-widest font-bold transition-colors underline underline-offset-8">Volver Atrás</button>
                                             </>
                                         ) : (
                                             <>
-                                                <div className="space-y-6 md:space-y-8 mb-10 md:mb-16">
+                                                <div className="space-y-5 md:space-y-6 mb-8">
                                                     <div className="flex items-start gap-4 md:gap-6">
                                                         <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white/5 flex items-center justify-center text-xs md:text-sm font-bold text-white/40 shrink-0">1</div>
                                                         <p className="text-[13px] md:text-[15px] text-white/70 font-normal mt-1 md:mt-2 leading-relaxed">Otorga permisos a elizmey para gestionar tus mensajes de Messenger.</p>
                                                     </div>
                                                     <div className="flex items-start gap-4 md:gap-6">
                                                         <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-white/5 flex items-center justify-center text-xs md:text-sm font-bold text-white/40 shrink-0">2</div>
-                                                        <p className="text-[13px] md:text-[15px] text-white/70 font-normal mt-1 md:mt-2 leading-relaxed">Selecciona la Fanpage que deseas automatizar con SI.</p>
+                                                        <p className="text-[13px] md:text-[15px] text-white/70 font-normal mt-1 md:mt-2 leading-relaxed">Selecciona la Fanpage que deseas automatizar con Lucy IA.</p>
                                                     </div>
                                                 </div>
-        
-                                                <button onClick={handleConnectMessenger} className="w-full h-14 md:h-16 bg-[#0084FF] hover:bg-[#0073e6] text-white text-[10px] md:text-xs font-bold uppercase tracking-[0.3em] rounded-full transition-all shadow-[0_0_40px_rgba(0,132,255,0.2)]">
-                                                    CONTINUAR VINCULACIÓN
-                                                </button>
+
+                                                {!isSecureContext && (
+                                                    <div className="mb-5 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-xs text-amber-200 leading-relaxed">
+                                                        Estás en <strong>localhost (HTTP)</strong>. Meta no permite <code>FB.login</code> sin HTTPS. Conecta desde tu URL de producción (HTTPS) o usa la <strong>conexión manual</strong> abajo.
+                                                    </div>
+                                                )}
+
+                                                {showManualConnect ? (
+                                                    <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
+                                                        <input
+                                                            type="text"
+                                                            value={manualPageId}
+                                                            onChange={(e) => setManualPageId(e.target.value)}
+                                                            placeholder="Page ID (ej. 1451150458089563)"
+                                                            className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 focus:border-[#0084FF] focus:outline-none"
+                                                        />
+                                                        <input
+                                                            type="text"
+                                                            value={manualPageName}
+                                                            onChange={(e) => setManualPageName(e.target.value)}
+                                                            placeholder="Nombre de la página (opcional)"
+                                                            className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 focus:border-[#0084FF] focus:outline-none"
+                                                        />
+                                                        <input
+                                                            type="password"
+                                                            value={manualPageToken}
+                                                            onChange={(e) => setManualPageToken(e.target.value)}
+                                                            placeholder="Page Access Token (EAA...)"
+                                                            className="w-full rounded-xl border border-white/10 bg-black/50 px-3.5 py-2.5 text-xs text-white placeholder:text-white/30 focus:border-[#0084FF] focus:outline-none font-mono"
+                                                        />
+                                                        <div className="flex gap-2 pt-1">
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setShowManualConnect(false)}
+                                                                className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-[10px] font-bold uppercase tracking-wider text-white/60"
+                                                            >
+                                                                Cancelar
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                disabled={manualLoading}
+                                                                onClick={handleManualConnect}
+                                                                className="flex-1 py-2.5 rounded-xl bg-[#0084FF] hover:bg-[#0073e6] disabled:opacity-50 text-[10px] font-bold uppercase tracking-wider text-white"
+                                                            >
+                                                                {manualLoading ? 'Validando...' : 'Conectar Página'}
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                ) : (
+                                                    <>
+                                                        <button
+                                                            type="button"
+                                                            disabled={!isSecureContext}
+                                                            onClick={handleConnectMessenger}
+                                                            className={`w-full h-14 md:h-16 text-[10px] md:text-xs font-bold uppercase tracking-[0.3em] rounded-full transition-all ${
+                                                                isSecureContext
+                                                                    ? 'bg-[#0084FF] hover:bg-[#0073e6] text-white shadow-[0_0_40px_rgba(0,132,255,0.2)]'
+                                                                    : 'bg-[#0084FF]/30 text-white/40 cursor-not-allowed'
+                                                            }`}
+                                                        >
+                                                            {isSecureContext ? 'CONTINUAR VINCULACIÓN' : 'LOGIN FB — SOLO EN HTTPS'}
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => setShowManualConnect(true)}
+                                                            className="mt-4 w-full text-center text-[10px] font-bold uppercase tracking-[0.2em] text-white/40 hover:text-white transition-colors"
+                                                        >
+                                                            Conexión manual (Page Access Token)
+                                                        </button>
+                                                    </>
+                                                )}
                                             </>
                                         )}
                                     </motion.div>

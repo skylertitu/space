@@ -722,7 +722,7 @@ export default function ChatList({ selectedFolder, setSelectedFolder, activeConv
     return (
         <div className="w-full bg-[#0d0d0d] flex flex-row h-full flex-shrink-0 text-white overflow-hidden">
             {/* Left Vertical Channel Icons Bar (Only Icons) */}
-            <aside className="w-11 bg-[#070708] border-r border-neutral-900/90 flex flex-col items-center py-2.5 gap-2 shrink-0 select-none z-10">
+            <aside className="w-11 bg-[#070708] border-r border-neutral-900/90 flex flex-col items-center py-2.5 gap-2 shrink-0 select-none z-10 overflow-y-auto no-scrollbar">
                 {TAB_ITEMS.map((tab) => {
                     const isActive = selectedFolder === tab.id;
                     const unread = tabCounts[tab.id as keyof typeof tabCounts] || 0;
@@ -824,7 +824,7 @@ export default function ChatList({ selectedFolder, setSelectedFolder, activeConv
                             </button>
 
                             {showFilterMenu && (
-                                <div className="absolute top-full right-0 mt-1.5 w-64 max-h-[75vh] bg-neutral-900 border border-neutral-800 rounded-xl shadow-2xl z-[70] overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-800 animate-in fade-in slide-in-from-top-1 duration-150 p-2 space-y-2.5">
+                                <div className="absolute top-full right-0 mt-1.5 w-[min(16rem,calc(100vw-4.5rem))] max-h-[75vh] bg-neutral-900 border border-neutral-800 rounded-xl shadow-2xl z-[70] overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-800 animate-in fade-in slide-in-from-top-1 duration-150 p-2 space-y-2.5">
                                     {/* Sort by */}
                                     <div>
                                         <span className="text-[9px] font-bold text-neutral-500 uppercase tracking-widest block mb-1">
@@ -1020,12 +1020,12 @@ export default function ChatList({ selectedFolder, setSelectedFolder, activeConv
                 </div>
 
             {/* Conversation List */}
-            <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-800 hover:scrollbar-thumb-neutral-700">
-                <div className="divide-y divide-neutral-900/40">
+            <div className="flex-1 min-h-0 flex flex-col overflow-y-auto scrollbar-thin scrollbar-thumb-neutral-800 hover:scrollbar-thumb-neutral-700 pb-12 md:pb-0">
+                <div className={`divide-y divide-neutral-900/40 ${conversations.length === 0 ? 'flex-1 flex flex-col justify-center' : ''}`}>
                     {loading ? (
                         <div className="p-4 text-center text-neutral-700 text-[10px] animate-pulse">Cargando...</div>
                     ) : conversations.length === 0 ? (
-                        <div className="p-6 text-center text-neutral-500 flex flex-col items-center justify-center gap-3">
+                        <div className="p-6 text-center text-neutral-500 flex flex-col items-center justify-center gap-3 my-auto">
                             <div className="w-12 h-12 rounded-2xl bg-neutral-900 border border-neutral-800 flex items-center justify-center text-neutral-400 mb-1">
                                 <Inbox size={22} className="stroke-1 text-neutral-400" />
                             </div>
@@ -1035,11 +1035,11 @@ export default function ChatList({ selectedFolder, setSelectedFolder, activeConv
                                         ? 'No hay conversaciones con los filtros seleccionados'
                                         : 'Sin conversaciones en este canal'}
                                 </p>
-                                <p className="text-[11px] text-neutral-500 mt-0.5 max-w-xs">
+                                <p className="text-[11px] text-neutral-500 mt-0.5 max-w-xs mx-auto">
                                     Inicia un nuevo chat con un número o genera un mensaje de prueba para ver el flujo.
                                 </p>
                             </div>
-                            <div className="flex flex-col w-full gap-2 mt-1">
+                            <div className="flex flex-col w-full max-w-xs mx-auto gap-2 mt-1">
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -1049,7 +1049,7 @@ export default function ChatList({ selectedFolder, setSelectedFolder, activeConv
                                         setNewChatChannel(selectedFolder === 'all' ? 'whatsapp' : selectedFolder);
                                         setIsNewChatModalOpen(true);
                                     }}
-                                    className="w-full px-3 py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                                    className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-white hover:bg-neutral-200 text-black text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5 shadow-sm"
                                 >
                                     <Plus size={13} />
                                     <span>Iniciar Nueva Conversación</span>
@@ -1058,7 +1058,7 @@ export default function ChatList({ selectedFolder, setSelectedFolder, activeConv
                                     type="button"
                                     onClick={handleCreateTestChat}
                                     disabled={isCreatingTest}
-                                    className="w-full px-3 py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-400 border border-blue-500/30 text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5"
+                                    className="w-full px-3 py-2.5 sm:py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-400 border border-blue-500/30 text-[11px] font-semibold transition-all flex items-center justify-center gap-1.5"
                                 >
                                     {isCreatingTest ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />}
                                     <span>Simular Mensaje de Prueba</span>

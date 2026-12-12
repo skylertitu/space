@@ -101,12 +101,12 @@ export default function OmnichannelInboxPage() {
     const activeGroupName = groups.find(g => activeCard && g.id === activeCard.groupId)?.name || '';
 
     return (
-        <div className="flex flex-col min-h-screen overflow-y-auto md:h-screen md:overflow-hidden bg-[#0a0a0a] text-white text-sm font-sans tracking-tight">
+        <div className="flex flex-col h-[100dvh] w-full overflow-hidden bg-[#0a0a0a] text-white text-sm font-sans tracking-tight">
             {/* 0. Global Connectivity Alert Banner */}
             {(whatsappBlocked || otherOffline.length > 0) && (
-                <div className="bg-amber-600 px-4 py-1.5 flex items-center justify-between animate-in slide-in-from-top duration-500 z-[100]">
-                    <div className="flex items-center gap-2">
-                        <AlertTriangle size={14} className="text-white animate-pulse" />
+                <div className="bg-amber-600 px-3 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 animate-in slide-in-from-top duration-500 z-[100] shrink-0">
+                    <div className="flex items-center gap-2 min-w-0">
+                        <AlertTriangle size={14} className="text-white animate-pulse shrink-0" />
                         <span className="text-[11px] font-black uppercase tracking-wider text-white">
                             {whatsappBlocked
                                 ? 'WhatsApp no puede enviar. Falta el número o el token.'
@@ -115,16 +115,16 @@ export default function OmnichannelInboxPage() {
                     </div>
                     <button 
                         onClick={() => window.open(`/home/${activeEntityRoute || activeEntity}/integrations`, '_blank')}
-                        className="bg-white/20 hover:bg-white/30 text-white text-[9px] font-black px-3 py-1 rounded transition-colors uppercase"
+                        className="bg-white/20 hover:bg-white/30 text-white text-[9px] font-black px-3 py-1 rounded transition-colors uppercase shrink-0"
                     >
                         Reconectar Ahora
                     </button>
                 </div>
             )}
 
-            <div className="flex flex-1 overflow-hidden relative p-2.5 gap-2.5 bg-[#050505]">
+            <div className="flex flex-1 min-h-0 overflow-hidden relative p-1.5 sm:p-2.5 gap-2 sm:gap-2.5 bg-[#050505]">
                 {/* 1. Left Column: Floating card with List of conversations & channel icons dock */}
-                <div className={`${activeConversationId ? 'hidden' : 'flex'} md:flex flex-col w-full md:w-[380px] lg:w-[390px] xl:w-[410px] h-full bg-[#0d0d0d] rounded-2xl border border-neutral-800/80 shadow-2xl shadow-black/80 overflow-hidden flex-shrink-0`}>
+                <div className={`${activeConversationId ? 'hidden' : 'flex'} md:flex flex-col w-full md:w-[380px] lg:w-[390px] xl:w-[410px] h-full min-h-0 bg-[#0d0d0d] rounded-2xl border border-neutral-800/80 shadow-2xl shadow-black/80 overflow-hidden flex-shrink-0`}>
                     <ChatList
                         selectedFolder={selectedFolder}
                         setSelectedFolder={setSelectedFolder}
@@ -136,7 +136,7 @@ export default function OmnichannelInboxPage() {
                 </div>
 
                 {/* 2. Right Area: Floating card with Chat history */}
-                <div className={`${activeConversationId ? 'flex' : 'hidden'} md:flex flex-1 flex-col overflow-hidden bg-[#111111] rounded-2xl border border-neutral-800/80 shadow-2xl shadow-black/80`}>
+                <div className={`${activeConversationId ? 'flex' : 'hidden'} md:flex flex-1 min-w-0 min-h-0 h-full flex-col overflow-hidden bg-[#111111] rounded-2xl border border-neutral-800/80 shadow-2xl shadow-black/80`}>
                     {activeCard ? (
                         <div className="flex flex-1 flex-col overflow-hidden">
                             <ChatArea

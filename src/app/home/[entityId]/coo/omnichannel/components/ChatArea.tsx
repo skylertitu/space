@@ -445,12 +445,12 @@ export default function ChatArea({ card, groups, groupName, allConversations, on
         <div className="flex-1 flex flex-col h-full relative">
 
             {/* Header */}
-            <div className="min-h-14 py-2.5 border-b border-neutral-800 bg-[#111] flex items-center justify-between px-3 flex-shrink-0">
-                <div className="flex items-center gap-3 min-w-0">
+            <div className="min-h-14 py-2 sm:py-2.5 border-b border-neutral-800 bg-[#111] flex items-center justify-between px-2.5 sm:px-3 flex-shrink-0">
+                <div className="flex items-center gap-2 sm:gap-3 min-w-0">
                     {onBack && (
                         <button 
                             onClick={onBack}
-                            className="md:hidden p-2 -ml-1 text-blue-500 hover:bg-blue-500/10 rounded-full transition-all active:scale-90 flex-shrink-0"
+                            className="md:hidden p-1.5 -ml-1 text-blue-500 hover:bg-blue-500/10 rounded-full transition-all active:scale-90 flex-shrink-0"
                         >
                             <ChevronLeft size={24} />
                         </button>
@@ -458,7 +458,7 @@ export default function ChatArea({ card, groups, groupName, allConversations, on
                     {(() => {
                         const photoUrl = card?.photoUrl || card?.profilePictureUrl || card?.profilePicUrl || card?.avatarUrl || card?.picture || card?.photo || card?.profilePic || null;
                         return (
-                            <div className="w-12 h-12 bg-[#26282e] border border-neutral-700/60 rounded-full flex items-center justify-center font-bold text-white text-lg shadow-sm flex-shrink-0 overflow-hidden relative">
+                            <div className="w-10 h-10 sm:w-12 sm:h-12 bg-[#26282e] border border-neutral-700/60 rounded-full flex items-center justify-center font-bold text-white text-base sm:text-lg shadow-sm flex-shrink-0 overflow-hidden relative">
                                 {photoUrl ? (
                                     <img
                                         src={photoUrl}
@@ -882,8 +882,8 @@ export default function ChatArea({ card, groups, groupName, allConversations, on
                     </div>
                 )}
 
-                <div className="p-4 pb-4">
-                    <div className={`flex items-center gap-2 bg-[#1f2c34] rounded-[32px] px-2 py-2 min-h-[68px] border border-neutral-700/30 relative transition-opacity ${inputDisabled ? 'opacity-50' : ''}`}>
+                <div className="p-2.5 sm:p-4 pb-8 sm:pb-4">
+                    <div className={`flex items-center gap-1 sm:gap-2 bg-[#1f2c34] rounded-[28px] sm:rounded-[32px] px-1.5 sm:px-2 py-1.5 sm:py-2 min-h-[54px] sm:min-h-[68px] border border-neutral-700/30 relative transition-opacity ${inputDisabled ? 'opacity-50' : ''}`}>
                         {logic.liveCardData?.isBlocked && (
                             <div className="absolute inset-0 bg-[#1f2c34]/90 backdrop-blur-[1px] z-20 flex items-center justify-center gap-3 rounded-[32px]">
                                 <Ban size={14} className="text-red-500" />
@@ -910,9 +910,9 @@ export default function ChatArea({ card, groups, groupName, allConversations, on
                                 type="button"
                                 disabled={inputDisabled}
                                 onClick={() => setShowAttachments(!showAttachments)}
-                                className={`w-12 h-12 flex items-center justify-center rounded-full transition-colors ${showAttachments ? 'text-blue-400' : 'text-neutral-400 hover:text-white'}`}
+                                className={`w-9 h-9 sm:w-12 sm:h-12 flex items-center justify-center rounded-full transition-colors ${showAttachments ? 'text-blue-400' : 'text-neutral-400 hover:text-white'}`}
                             >
-                                <Plus size={26} className={showAttachments ? 'rotate-45 transition-transform duration-200' : 'transition-transform duration-200'} />
+                                <Plus size={22} className={showAttachments ? 'rotate-45 transition-transform duration-200' : 'transition-transform duration-200'} />
                             </button>
                             {showAttachments && humanControl && (
                                 <div className="absolute bottom-full left-0 mb-3 flex flex-col gap-4 py-1 z-50 animate-in fade-in slide-in-from-bottom-2 duration-200">
@@ -946,9 +946,9 @@ export default function ChatArea({ card, groups, groupName, allConversations, on
                                 <button
                                     type="button"
                                     disabled={inputDisabled}
-                                    className="w-12 h-12 flex items-center justify-center rounded-full text-neutral-400 hover:text-white shrink-0 disabled:opacity-40"
+                                    className="w-9 h-9 sm:w-12 sm:h-12 flex items-center justify-center rounded-full text-neutral-400 hover:text-white shrink-0 disabled:opacity-40"
                                 >
-                                    <Smile size={26} />
+                                    <Smile size={22} />
                                 </button>
                             </PopoverTrigger>
                             <PopoverContent side="top" align="start" className="p-0 border-none bg-transparent shadow-none z-[110]">

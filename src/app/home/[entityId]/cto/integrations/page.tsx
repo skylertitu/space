@@ -371,7 +371,7 @@ function getIntegrationStatusLabel(
     if (integrationId === 'gmail' && gmailConnectionState === 'pending_authorization') {
         return gmailBootstrapPending ? 'Autorizando…' : 'Falta autorizar';
     }
-    return isIntegrationConnected(integrationId, integrationData) ? 'Activo' : 'Offline';
+    return isIntegrationConnected(integrationId, integrationData) ? 'Conectado' : 'Offline';
 }
 
 function IntegrationCard({
@@ -416,7 +416,9 @@ function IntegrationCard({
               gmailConnectionState,
               gmailBootstrapPending
           );
-    const statusReady = integration.id === 'whatsapp' && whatsappHealth?.canSend;
+    const statusReady =
+        (integration.id === 'whatsapp' && whatsappHealth?.canSend) ||
+        (integration.id !== 'whatsapp' && isConnected);
     const statusPartial = integration.id === 'whatsapp' && whatsappHealth?.level === 'partial';
 
     const accentColor = isLocked ? '#525252' : integration.color;
@@ -507,8 +509,46 @@ function IntegrationCard({
 
             {/* Meta chips */}
             <div className="mb-4 flex min-h-[24px] flex-wrap gap-1.5">
+                {!isLocked && integration.id === 'messenger' && isConnected && (
+                    <>
+                        {(integrationData?.pageName || integrationData?.name) && (
+                            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                {integrationData.pageName || integrationData.name}
+                            </span>
+                        )}
+                        {integrationData?.pageId && (
+                            <span className="rounded-full border border-white/8 bg-white/[0.03] px-2 py-0.5 font-mono text-[9px] text-white/40">
+                                ID: {integrationData.pageId}
+                            </span>
+                        )}
+                    </>
+                )}
+                {!isLocked && integration.id === 'instagram' && isConnected && (
+                    <>
+                        {(integrationData?.username || integrationData?.pageName || integrationData?.name) && (
+                            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                                {integrationData.username ? `@${integrationData.username}` : (integrationData.pageName || integrationData.name)}
+                            </span>
+                        )}
+                    </>
+                )}
+                {!isLocked && integration.id === 'telegram' && isConnected && (integrationData?.botName || integrationData?.username) && (
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        {integrationData.botName || `@${integrationData.username}`}
+                    </span>
+                )}
+                {!isLocked && integration.id === 'lucy' && isConnected && (
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        {integrationData?.model || 'Lucy Core'}
+                    </span>
+                )}
+                {!isLocked && integration.id === 'stripe' && isConnected && (
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
+                        Cuenta vinculada
+                    </span>
+                )}
                 {!isLocked && integration.id === 'gmail' && (gmailAccountCount ?? 0) > 0 && (
-                    <span className="rounded-full border border-blue-500/20 bg-blue-500/8 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-blue-400/90">
+                    <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-emerald-300">
                         {gmailAccountCount} {gmailAccountCount === 1 ? 'cuenta' : 'cuentas'}
                     </span>
                 )}
@@ -534,7 +574,7 @@ function IntegrationCard({
                 )}
             </div>
 
-            {/* WhatsApp quick links — inside card, not full-width banner */}
+            {/* Channel quick links when connected */}
             {integration.id === 'whatsapp' && statusReady && (
                 <div className="mb-3 flex gap-2">
                     <Link
@@ -549,6 +589,17 @@ function IntegrationCard({
                         className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-blue-500/20 bg-blue-500/8 py-2 text-[9px] font-bold uppercase tracking-wider text-blue-400 transition-colors hover:bg-blue-500/15"
                     >
                         Difusiones
+                        <ExternalLink className="h-3 w-3 opacity-60" />
+                    </Link>
+                </div>
+            )}
+            {(integration.id === 'messenger' || integration.id === 'instagram' || integration.id === 'telegram') && isConnected && (
+                <div className="mb-3 flex gap-2">
+                    <Link
+                        href={`/home/${routeSegment}/coo/omnichannel`}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-emerald-500/20 bg-emerald-500/8 py-2 text-[9px] font-bold uppercase tracking-wider text-emerald-400 transition-colors hover:bg-emerald-500/15"
+                    >
+                        Abrir en Omnicanal
                         <ExternalLink className="h-3 w-3 opacity-60" />
                     </Link>
                 </div>
